@@ -1,0 +1,1402 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RegexFlow - Regex Find & Replace</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      font-size: 13px;
+      line-height: 1.4;
+      color: #333;
+      background-color: #f8f9fa;
+    }
+
+    .container {
+      padding: 16px;
+      max-width: 100%;
+    }
+
+    .header {
+      background: linear-gradient(135deg, #1a73e8 0%, #4285f4 100%);
+      color: white;
+      padding: 16px;
+      margin: -16px -16px 20px -16px;
+      text-align: center;
+      box-shadow: 0 2px 10px rgba(26, 115, 232, 0.3);
+    }
+
+    .header h1 {
+      font-size: 18px;
+      font-weight: 500;
+      margin-bottom: 4px;
+    }
+
+    .header p {
+      font-size: 12px;
+      opacity: 0.9;
+    }
+
+    .tabs {
+      display: flex;
+      background-color: #e8f0fe;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      padding: 4px;
+      flex-wrap: wrap;
+    }
+
+    .tab {
+      flex: 1;
+      padding: 8px 4px;
+      text-align: center;
+      background: none;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 500;
+      color: #5f6368;
+      transition: all 0.2s ease;
+      min-width: 60px;
+    }
+
+    .tab.active {
+      background-color: #1a73e8;
+      color: white;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    }
+
+    .tab:hover:not(.active) {
+      background-color: #f1f3f4;
+      color: #1a73e8;
+    }
+
+    .tab-content {
+      display: none;
+      animation: fadeIn 0.3s ease;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    .form-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .form-row .form-group {
+      flex: 1;
+      margin-bottom: 0;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 4px;
+      font-weight: 500;
+      color: #3c4043;
+      font-size: 12px;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #dadce0;
+      border-radius: 6px;
+      font-size: 13px;
+      background-color: white;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+      font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      outline: none;
+      border-color: #1a73e8;
+      box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.1);
+    }
+
+    .regex-input {
+      font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+      font-size: 14px;
+      background-color: #f8f9fa;
+    }
+
+    .regex-input:focus {
+      background-color: white;
+    }
+
+    textarea {
+      min-height: 80px;
+      resize: vertical;
+    }
+
+    .test-area {
+      min-height: 120px;
+    }
+
+    .btn {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-decoration: none;
+      min-height: 36px;
+    }
+
+    .btn-primary {
+      background-color: #1a73e8;
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background-color: #1557b0;
+      box-shadow: 0 2px 8px rgba(26, 115, 232, 0.3);
+    }
+
+    .btn-secondary {
+      background-color: #f1f3f4;
+      color: #3c4043;
+    }
+
+    .btn-secondary:hover {
+      background-color: #e8eaed;
+    }
+
+    .btn-success {
+      background-color: #34a853;
+      color: white;
+    }
+
+    .btn-success:hover {
+      background-color: #2d9441;
+    }
+
+    .btn-warning {
+      background-color: #fbbc04;
+      color: #3c4043;
+    }
+
+    .btn-warning:hover {
+      background-color: #f9ab00;
+    }
+
+    .btn-danger {
+      background-color: #ea4335;
+      color: white;
+    }
+
+    .btn-danger:hover {
+      background-color: #d33b2c;
+    }
+
+    .btn:disabled {
+      background-color: #f1f3f4;
+      color: #9aa0a6;
+      cursor: not-allowed;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .btn-group .btn {
+      flex: 1;
+    }
+
+    .regex-panel {
+      background-color: white;
+      padding: 16px;
+      border-radius: 8px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+      margin-bottom: 16px;
+    }
+
+    .regex-panel h4 {
+      margin-bottom: 12px;
+      color: #1a73e8;
+      font-size: 14px;
+    }
+
+    .flags-container {
+      display: flex;
+      gap: 12px;
+      margin: 8px 0;
+      flex-wrap: wrap;
+    }
+
+    .flag-option {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .flag-option input[type="checkbox"] {
+      width: auto;
+      margin: 0;
+    }
+
+    .flag-option label {
+      font-size: 12px;
+      margin: 0;
+      cursor: pointer;
+    }
+
+    .target-options {
+      display: flex;
+      gap: 8px;
+      margin: 8px 0;
+      flex-wrap: wrap;
+    }
+
+    .target-option {
+      flex: 1;
+      min-width: 80px;
+    }
+
+    .target-option input[type="radio"] {
+      width: auto;
+      margin-right: 4px;
+    }
+
+    .target-option label {
+      display: flex;
+      align-items: center;
+      font-size: 11px;
+      cursor: pointer;
+      margin: 0;
+    }
+
+    .preview-panel {
+      background-color: white;
+      padding: 16px;
+      border-radius: 8px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+      margin-bottom: 16px;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+
+    .preview-item {
+      padding: 8px;
+      margin: 4px 0;
+      border-radius: 4px;
+      border-left: 3px solid #34a853;
+      background-color: #f8f9fa;
+    }
+
+    .preview-cell {
+      font-weight: 600;
+      color: #1a73e8;
+      font-size: 11px;
+    }
+
+    .preview-before,
+    .preview-after {
+      font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+      font-size: 12px;
+      margin: 2px 0;
+    }
+
+    .preview-before {
+      color: #ea4335;
+    }
+
+    .preview-after {
+      color: #34a853;
+    }
+
+    .test-result {
+      background-color: #f8f9fa;
+      padding: 12px;
+      border-radius: 6px;
+      margin: 8px 0;
+      border-left: 4px solid #34a853;
+    }
+
+    .test-result.error {
+      border-left-color: #ea4335;
+      background-color: #fce8e6;
+    }
+
+    .match-highlight {
+      background-color: #fbbc04;
+      padding: 1px 2px;
+      border-radius: 2px;
+    }
+
+    .cheat-sheet {
+      max-height: 300px;
+      overflow-y: auto;
+    }
+
+    .cheat-category {
+      margin-bottom: 16px;
+    }
+
+    .cheat-category h5 {
+      color: #1a73e8;
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+
+    .cheat-item {
+      display: flex;
+      padding: 6px 8px;
+      border-radius: 4px;
+      margin: 2px 0;
+      background-color: #f8f9fa;
+    }
+
+    .cheat-pattern {
+      font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+      font-weight: 600;
+      color: #ea4335;
+      min-width: 60px;
+      margin-right: 12px;
+    }
+
+    .cheat-description {
+      color: #5f6368;
+      font-size: 12px;
+    }
+
+    .saved-pattern {
+      background-color: white;
+      padding: 12px;
+      border-radius: 6px;
+      margin: 8px 0;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+      border-left: 3px solid #1a73e8;
+    }
+
+    .pattern-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+
+    .pattern-name {
+      font-weight: 600;
+      color: #1a73e8;
+    }
+
+    .pattern-category {
+      font-size: 10px;
+      background-color: #e8f0fe;
+      color: #1a73e8;
+      padding: 2px 6px;
+      border-radius: 10px;
+    }
+
+    .pattern-details {
+      font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+      font-size: 11px;
+      color: #5f6368;
+      margin: 4px 0;
+    }
+
+    .pattern-description {
+      font-size: 12px;
+      color: #3c4043;
+    }
+
+    .pattern-actions {
+      margin-top: 8px;
+    }
+
+    .pattern-actions button {
+      font-size: 10px;
+      padding: 4px 8px;
+      margin-right: 4px;
+    }
+
+    .audit-log {
+      max-height: 300px;
+      overflow-y: auto;
+    }
+
+    .audit-item {
+      background-color: white;
+      padding: 10px;
+      border-radius: 4px;
+      margin: 4px 0;
+      border-left: 3px solid #34a853;
+      font-size: 11px;
+    }
+
+    .audit-item.undone {
+      border-left-color: #5f6368;
+      opacity: 0.7;
+    }
+
+    .audit-timestamp {
+      color: #5f6368;
+      font-size: 10px;
+    }
+
+    .audit-details {
+      margin: 4px 0;
+      font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+    }
+
+    .loading {
+      text-align: center;
+      padding: 20px;
+      color: #5f6368;
+    }
+
+    .loading::after {
+      content: "";
+      display: inline-block;
+      width: 20px;
+      height: 20px;
+      border: 2px solid #f3f3f3;
+      border-top: 2px solid #1a73e8;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin-left: 10px;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    .alert {
+      padding: 12px;
+      border-radius: 6px;
+      margin-bottom: 16px;
+      font-size: 12px;
+    }
+
+    .alert-success {
+      background-color: #e8f5e8;
+      color: #137333;
+      border: 1px solid #c4e7c4;
+    }
+
+    .alert-error {
+      background-color: #fce8e6;
+      color: #d93025;
+      border: 1px solid #f8bbb6;
+    }
+
+    .alert-info {
+      background-color: #e8f0fe;
+      color: #1a73e8;
+      border: 1px solid #aecbfa;
+    }
+
+    .alert-warning {
+      background-color: #fef7e0;
+      color: #f57c00;
+      border: 1px solid #fbdaaa;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: #5f6368;
+    }
+
+    .empty-state-icon {
+      font-size: 48px;
+      margin-bottom: 12px;
+      opacity: 0.5;
+    }
+
+    .empty-state-text {
+      font-size: 14px;
+      margin-bottom: 8px;
+    }
+
+    .empty-state-subtext {
+      font-size: 12px;
+      opacity: 0.8;
+    }
+
+    .selection-info {
+      background-color: #e8f0fe;
+      padding: 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      color: #1a73e8;
+      margin-bottom: 12px;
+    }
+
+    @media (max-width: 420px) {
+      .tabs {
+        flex-wrap: wrap;
+      }
+      
+      .tab {
+        flex-basis: 25%;
+        font-size: 10px;
+        padding: 6px 2px;
+      }
+      
+      .form-row {
+        flex-direction: column;
+      }
+      
+      .flags-container,
+      .target-options {
+        flex-direction: column;
+      }
+
+      .target-option {
+        min-width: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🔍 RegexFlow</h1>
+      <p>Regular Expression Find & Replace</p>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('find-replace')">Find & Replace</button>
+      <button class="tab" onclick="switchTab('test')">Test Regex</button>
+      <button class="tab" onclick="switchTab('patterns')">Patterns</button>
+      <button class="tab" onclick="switchTab('cheat-sheet')">Cheat Sheet</button>
+      <button class="tab" onclick="switchTab('audit')">Audit Log</button>
+    </div>
+
+    <!-- Find & Replace Tab -->
+    <div id="find-replace-tab" class="tab-content active">
+      <div id="selection-info" class="selection-info">
+        <div class="loading">Loading selection info...</div>
+      </div>
+
+      <div class="regex-panel">
+        <h4>Find & Replace</h4>
+        
+        <div class="form-group">
+          <label for="find-pattern">Find Pattern (Regex) *</label>
+          <textarea id="find-pattern" class="regex-input" placeholder="Enter your regular expression pattern...">/\w+@\w+\.\w+/g</textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="replace-text">Replace With</label>
+          <textarea id="replace-text" placeholder="Enter replacement text (use $1, $2 for groups)...">EMAIL_FOUND</textarea>
+        </div>
+
+        <div class="form-group">
+          <label>Regex Flags</label>
+          <div class="flags-container">
+            <div class="flag-option">
+              <input type="checkbox" id="flag-global" checked>
+              <label for="flag-global">g (global)</label>
+            </div>
+            <div class="flag-option">
+              <input type="checkbox" id="flag-case-insensitive">
+              <label for="flag-case-insensitive">i (ignore case)</label>
+            </div>
+            <div class="flag-option">
+              <input type="checkbox" id="flag-multiline">
+              <label for="flag-multiline">m (multiline)</label>
+            </div>
+            <div class="flag-option">
+              <input type="checkbox" id="flag-dotall">
+              <label for="flag-dotall">s (dotall)</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Target Range</label>
+          <div class="target-options">
+            <div class="target-option">
+              <label>
+                <input type="radio" name="target" value="selection" checked>
+                Selection
+              </label>
+            </div>
+            <div class="target-option">
+              <label>
+                <input type="radio" name="target" value="column">
+                Column
+              </label>
+            </div>
+            <div class="target-option">
+              <label>
+                <input type="radio" name="target" value="sheet">
+                Entire Sheet
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="custom-range">Custom Range (e.g., A1:C10)</label>
+          <input type="text" id="custom-range" placeholder="A1:C10">
+        </div>
+
+        <div class="btn-group">
+          <button class="btn btn-secondary" onclick="previewOperation()">Preview</button>
+          <button class="btn btn-primary" onclick="performOperation()">Find & Replace</button>
+        </div>
+      </div>
+
+      <!-- Preview Panel -->
+      <div id="preview-panel" class="preview-panel" style="display: none;">
+        <h4>Preview Changes</h4>
+        <div id="preview-content">
+          <div class="loading">Generating preview...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Test Regex Tab -->
+    <div id="test-tab" class="tab-content">
+      <div class="regex-panel">
+        <h4>Regex Tester</h4>
+        
+        <div class="form-group">
+          <label for="test-pattern">Regular Expression</label>
+          <input type="text" id="test-pattern" class="regex-input" placeholder="Enter your regex pattern...">
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="test-flags">Flags</label>
+            <input type="text" id="test-flags" value="g" placeholder="g, i, m, s">
+          </div>
+          <div class="form-group">
+            <label for="test-replacement">Replacement</label>
+            <input type="text" id="test-replacement" placeholder="Replacement text">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="test-text">Test Text</label>
+          <textarea id="test-text" class="test-area" placeholder="Enter text to test your regex against...">Contact us at support@example.com or call (555) 123-4567 for assistance.</textarea>
+        </div>
+
+        <div class="btn-group">
+          <button class="btn btn-primary" onclick="testRegex()">Test Pattern</button>
+          <button class="btn btn-secondary" onclick="clearTest()">Clear</button>
+        </div>
+
+        <div id="test-results" style="margin-top: 16px;">
+          <!-- Test results will be displayed here -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Patterns Tab -->
+    <div id="patterns-tab" class="tab-content">
+      <div class="btn-group">
+        <button class="btn btn-primary" onclick="showSavePatternForm()">Save Current Pattern</button>
+        <button class="btn btn-secondary" onclick="refreshPatterns()">Refresh</button>
+      </div>
+
+      <!-- Save Pattern Form -->
+      <div id="save-pattern-form" class="regex-panel" style="display: none;">
+        <h4>Save Pattern</h4>
+        <form id="pattern-form">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="pattern-name">Pattern Name *</label>
+              <input type="text" id="pattern-name" required placeholder="My Custom Pattern">
+            </div>
+            <div class="form-group">
+              <label for="pattern-category">Category</label>
+              <select id="pattern-category">
+                <option value="Custom">Custom</option>
+                <option value="Validation">Validation</option>
+                <option value="Formatting">Formatting</option>
+                <option value="Cleaning">Cleaning</option>
+                <option value="Extraction">Extraction</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="pattern-regex">Regex Pattern *</label>
+            <input type="text" id="pattern-regex" class="regex-input" required>
+          </div>
+
+          <div class="form-group">
+            <label for="pattern-replacement">Replacement</label>
+            <input type="text" id="pattern-replacement">
+          </div>
+
+          <div class="form-group">
+            <label for="pattern-description">Description</label>
+            <textarea id="pattern-description" rows="2" placeholder="Describe what this pattern does..."></textarea>
+          </div>
+
+          <div class="btn-group">
+            <button type="submit" class="btn btn-success">Save Pattern</button>
+            <button type="button" class="btn btn-secondary" onclick="hideSavePatternForm()">Cancel</button>
+          </div>
+        </form>
+      </div>
+
+      <div id="saved-patterns-list">
+        <div class="loading">Loading saved patterns...</div>
+      </div>
+    </div>
+
+    <!-- Cheat Sheet Tab -->
+    <div id="cheat-sheet-tab" class="tab-content">
+      <div class="regex-panel">
+        <h4>Regular Expression Quick Reference</h4>
+        <div class="cheat-sheet" id="cheat-sheet-content">
+          <div class="loading">Loading cheat sheet...</div>
+        </div>
+      </div>
+
+      <div class="regex-panel" style="margin-top: 16px;">
+        <h4>Common Patterns</h4>
+        <div id="common-patterns-content">
+          <div class="loading">Loading common patterns...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Audit Log Tab -->
+    <div id="audit-tab" class="tab-content">
+      <div class="btn-group">
+        <button class="btn btn-secondary" onclick="refreshAuditLog()">Refresh</button>
+        <button class="btn btn-warning" onclick="viewFullAuditLog()">View Full Log</button>
+        <button class="btn btn-danger" onclick="clearAuditLog()">Clear Log</button>
+      </div>
+
+      <div class="audit-log" id="audit-log-content">
+        <div class="loading">Loading audit log...</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentSelection = null;
+    let savedPatterns = [];
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+      
+      document.querySelector(`[onclick="switchTab('${tabName}')"]`).classList.add('active');
+      document.getElementById(`${tabName}-tab`).classList.add('active');
+      
+      if (tabName === 'find-replace') {
+        loadSelectionInfo();
+      } else if (tabName === 'patterns') {
+        loadSavedPatterns();
+      } else if (tabName === 'cheat-sheet') {
+        loadCheatSheet();
+      } else if (tabName === 'audit') {
+        loadAuditLog();
+      }
+    }
+
+    function loadSelectionInfo() {
+      document.getElementById('selection-info').innerHTML = '<div class="loading">Loading selection info...</div>';
+      
+      google.script.run
+        .withSuccessHandler(displaySelectionInfo)
+        .withFailureHandler(handleError)
+        .getCurrentSelection();
+    }
+
+    function displaySelectionInfo(result) {
+      if (!result.success) {
+        document.getElementById('selection-info').innerHTML = '<span style="color: #ea4335;">Unable to load selection info</span>';
+        return;
+      }
+
+      currentSelection = result;
+      
+      const infoHtml = `
+        <strong>Current Selection:</strong> ${result.sheetName} - ${result.range} 
+        (${result.numRows} row${result.numRows !== 1 ? 's' : ''}, ${result.numCols} column${result.numCols !== 1 ? 's' : ''})
+      `;
+      
+      document.getElementById('selection-info').innerHTML = infoHtml;
+    }
+
+    function getSelectedFlags() {
+      let flags = '';
+      if (document.getElementById('flag-global').checked) flags += 'g';
+      if (document.getElementById('flag-case-insensitive').checked) flags += 'i';
+      if (document.getElementById('flag-multiline').checked) flags += 'm';
+      if (document.getElementById('flag-dotall').checked) flags += 's';
+      return flags;
+    }
+
+    function getTargetRange() {
+      const selectedTarget = document.querySelector('input[name="target"]:checked').value;
+      const customRange = document.getElementById('custom-range').value.trim();
+      
+      if (customRange) {
+        return customRange;
+      }
+      
+      return selectedTarget;
+    }
+
+    function previewOperation() {
+      const pattern = document.getElementById('find-pattern').value;
+      const replacement = document.getElementById('replace-text').value;
+      const flags = getSelectedFlags();
+      const targetRange = getTargetRange();
+      
+      if (!pattern.trim()) {
+        showAlert('Please enter a regex pattern.', 'error');
+        return;
+      }
+      
+      const previewPanel = document.getElementById('preview-panel');
+      const previewContent = document.getElementById('preview-content');
+      
+      previewPanel.style.display = 'block';
+      previewContent.innerHTML = '<div class="loading">Generating preview...</div>';
+      
+      const operationData = {
+        pattern: pattern,
+        replacement: replacement,
+        flags: flags,
+        targetRange: targetRange
+      };
+      
+      google.script.run
+        .withSuccessHandler(displayPreview)
+        .withFailureHandler(function(error) {
+          handleError(error);
+          previewContent.innerHTML = '<span style="color: #ea4335;">Failed to generate preview</span>';
+        })
+        .previewRegexOperation(operationData);
+    }
+
+    function displayPreview(result) {
+      const previewContent = document.getElementById('preview-content');
+      
+      if (!result.success) {
+        previewContent.innerHTML = `<div class="test-result error">${result.message}</div>`;
+        return;
+      }
+      
+      if (result.previews.length === 0) {
+        previewContent.innerHTML = '<div class="empty-state-text">No matches found with current pattern.</div>';
+        return;
+      }
+      
+      let previewHtml = `<p><strong>${result.totalMatches} match${result.totalMatches !== 1 ? 'es' : ''} found</strong></p>`;
+      
+      if (result.hasMoreMatches) {
+        previewHtml += `<p><em>Showing first ${result.previewLimit} changes:</em></p>`;
+      }
+      
+      result.previews.forEach(preview => {
+        previewHtml += `
+          <div class="preview-item">
+            <div class="preview-cell">Cell ${preview.cellAddress}</div>
+            <div class="preview-before">Before: ${escapeHtml(preview.originalValue)}</div>
+            <div class="preview-after">After: ${escapeHtml(preview.newValue)}</div>
+          </div>
+        `;
+      });
+      
+      previewContent.innerHTML = previewHtml;
+    }
+
+    function performOperation() {
+      const pattern = document.getElementById('find-pattern').value;
+      const replacement = document.getElementById('replace-text').value;
+      const flags = getSelectedFlags();
+      const targetRange = getTargetRange();
+      
+      if (!pattern.trim()) {
+        showAlert('Please enter a regex pattern.', 'error');
+        return;
+      }
+      
+      if (!confirm('Are you sure you want to perform this find and replace operation? This action will modify your data.')) {
+        return;
+      }
+      
+      const btn = event.target;
+      btn.disabled = true;
+      btn.textContent = 'Processing...';
+      
+      const operationData = {
+        pattern: pattern,
+        replacement: replacement,
+        flags: flags,
+        targetRange: targetRange
+      };
+      
+      google.script.run
+        .withSuccessHandler(function(result) {
+          if (result.success) {
+            showAlert(result.message, 'success');
+            document.getElementById('preview-panel').style.display = 'none';
+            loadSelectionInfo(); // Refresh selection info
+          } else {
+            showAlert(result.message, 'error');
+          }
+          btn.disabled = false;
+          btn.textContent = 'Find & Replace';
+        })
+        .withFailureHandler(function(error) {
+          handleError(error);
+          btn.disabled = false;
+          btn.textContent = 'Find & Replace';
+        })
+        .performRegexOperation(operationData);
+    }
+
+    function testRegex() {
+      const pattern = document.getElementById('test-pattern').value;
+      const flags = document.getElementById('test-flags').value;
+      const replacement = document.getElementById('test-replacement').value;
+      const testText = document.getElementById('test-text').value;
+      
+      if (!pattern.trim()) {
+        showAlert('Please enter a regex pattern to test.', 'error');
+        return;
+      }
+      
+      google.script.run
+        .withSuccessHandler(displayTestResults)
+        .withFailureHandler(handleError)
+        .testRegexPattern(pattern, testText, replacement, flags);
+    }
+
+    function displayTestResults(result) {
+      const resultsDiv = document.getElementById('test-results');
+      
+      if (!result.success) {
+        resultsDiv.innerHTML = `<div class="test-result error">${result.message}</div>`;
+        return;
+      }
+      
+      let resultsHtml = `
+        <div class="test-result">
+          <strong>Pattern:</strong> /${result.pattern}/${result.flags}<br>
+          <strong>Matches Found:</strong> ${result.matchCount}
+        </div>
+      `;
+      
+      if (result.matchCount > 0) {
+        resultsHtml += '<div class="test-result">';
+        resultsHtml += '<strong>Matches:</strong><br>';
+        result.matchDetails.forEach((match, index) => {
+          resultsHtml += `${index + 1}. "${match.match}" at position ${match.index}`;
+          if (match.groups.length > 0) {
+            resultsHtml += ` (groups: ${match.groups.join(', ')})`;
+          }
+          resultsHtml += '<br>';
+        });
+        resultsHtml += '</div>';
+        
+        if (result.replacement) {
+          resultsHtml += `
+            <div class="test-result">
+              <strong>After Replacement:</strong><br>
+              ${escapeHtml(result.replacedText)}
+            </div>
+          `;
+        }
+        
+        // Highlight matches in original text
+        let highlightedText = result.originalText;
+        result.matches.forEach(match => {
+          highlightedText = highlightedText.replace(
+            new RegExp(escapeRegex(match), 'g'),
+            `<span class="match-highlight">${escapeHtml(match)}</span>`
+          );
+        });
+        
+        resultsHtml += `
+          <div class="test-result">
+            <strong>Highlighted Text:</strong><br>
+            ${highlightedText}
+          </div>
+        `;
+      }
+      
+      resultsDiv.innerHTML = resultsHtml;
+    }
+
+    function clearTest() {
+      document.getElementById('test-pattern').value = '';
+      document.getElementById('test-flags').value = 'g';
+      document.getElementById('test-replacement').value = '';
+      document.getElementById('test-results').innerHTML = '';
+    }
+
+    function loadSavedPatterns() {
+      document.getElementById('saved-patterns-list').innerHTML = '<div class="loading">Loading saved patterns...</div>';
+      
+      google.script.run
+        .withSuccessHandler(displaySavedPatterns)
+        .withFailureHandler(handleError)
+        .getSavedPatterns();
+    }
+
+    function displaySavedPatterns(result) {
+      if (!result.success) {
+        document.getElementById('saved-patterns-list').innerHTML = '<div class="empty-state-text">Failed to load patterns</div>';
+        return;
+      }
+
+      savedPatterns = result.patterns;
+      
+      if (savedPatterns.length === 0) {
+        document.getElementById('saved-patterns-list').innerHTML = `
+          <div class="empty-state">
+            <div class="empty-state-icon">📝</div>
+            <div class="empty-state-text">No saved patterns</div>
+            <div class="empty-state-subtext">Save your frequently used patterns for quick access</div>
+          </div>
+        `;
+        return;
+      }
+      
+      let patternsHtml = '';
+      savedPatterns.forEach((pattern, index) => {
+        patternsHtml += `
+          <div class="saved-pattern">
+            <div class="pattern-header">
+              <div class="pattern-name">${pattern.patternname || 'Unnamed Pattern'}</div>
+              <div class="pattern-category">${pattern.category || 'Custom'}</div>
+            </div>
+            <div class="pattern-details">
+              Pattern: ${escapeHtml(pattern.regexpattern || '')}<br>
+              Replace: ${escapeHtml(pattern.replacement || '')}
+            </div>
+            <div class="pattern-description">${pattern.description || 'No description'}</div>
+            <div class="pattern-actions">
+              <button class="btn btn-secondary" onclick="usePattern(${index})">Use</button>
+              <button class="btn btn-warning" onclick="editPattern(${index})">Edit</button>
+              <button class="btn btn-danger" onclick="deletePattern('${pattern.patternname}')">Delete</button>
+            </div>
+          </div>
+        `;
+      });
+      
+      document.getElementById('saved-patterns-list').innerHTML = patternsHtml;
+    }
+
+    function showSavePatternForm() {
+      const pattern = document.getElementById('find-pattern').value;
+      const replacement = document.getElementById('replace-text').value;
+      
+      document.getElementById('pattern-regex').value = pattern;
+      document.getElementById('pattern-replacement').value = replacement;
+      document.getElementById('save-pattern-form').style.display = 'block';
+    }
+
+    function hideSavePatternForm() {
+      document.getElementById('save-pattern-form').style.display = 'none';
+      document.getElementById('pattern-form').reset();
+    }
+
+    document.getElementById('pattern-form').addEventListener('submit', function(e) {
+      e.preventDefault();
+      
+      const formData = new FormData(this);
+      const patternData = {
+        name: formData.get('patternName'),
+        pattern: formData.get('patternRegex'),
+        replacement: formData.get('patternReplacement'),
+        description: formData.get('patternDescription'),
+        category: formData.get('patternCategory'),
+        flags: getSelectedFlags()
+      };
+      
+      google.script.run
+        .withSuccessHandler(function(result) {
+          if (result.success) {
+            showAlert(result.message, 'success');
+            hideSavePatternForm();
+            loadSavedPatterns();
+          } else {
+            showAlert(result.message, 'error');
+          }
+        })
+        .withFailureHandler(handleError)
+        .savePattern(patternData);
+    });
+
+    function usePattern(index) {
+      const pattern = savedPatterns[index];
+      
+      document.getElementById('find-pattern').value = pattern.regexpattern || '';
+      document.getElementById('replace-text').value = pattern.replacement || '';
+      
+      // Set flags based on pattern flags
+      const flags = pattern.flags || 'g';
+      document.getElementById('flag-global').checked = flags.includes('g');
+      document.getElementById('flag-case-insensitive').checked = flags.includes('i');
+      document.getElementById('flag-multiline').checked = flags.includes('m');
+      document.getElementById('flag-dotall').checked = flags.includes('s');
+      
+      switchTab('find-replace');
+      showAlert('Pattern loaded successfully!', 'success');
+    }
+
+    function deletePattern(patternName) {
+      if (!confirm(`Are you sure you want to delete the pattern "${patternName}"?`)) {
+        return;
+      }
+      
+      google.script.run
+        .withSuccessHandler(function(result) {
+          if (result.success) {
+            showAlert(result.message, 'success');
+            loadSavedPatterns();
+          } else {
+            showAlert(result.message, 'error');
+          }
+        })
+        .withFailureHandler(handleError)
+        .deletePattern(patternName);
+    }
+
+    function refreshPatterns() {
+      loadSavedPatterns();
+    }
+
+    function loadCheatSheet() {
+      const cheatSheetDiv = document.getElementById('cheat-sheet-content');
+      const commonPatternsDiv = document.getElementById('common-patterns-content');
+      
+      cheatSheetDiv.innerHTML = '<div class="loading">Loading cheat sheet...</div>';
+      commonPatternsDiv.innerHTML = '<div class="loading">Loading common patterns...</div>';
+      
+      google.script.run
+        .withSuccessHandler(function(result) {
+          displayCheatSheet(result);
+        })
+        .getRegexCheatSheet();
+      
+      google.script.run
+        .withSuccessHandler(function(result) {
+          displayCommonPatterns(result);
+        })
+        .getCommonPatterns();
+    }
+
+    function displayCheatSheet(result) {
+      if (!result.success) {
+        document.getElementById('cheat-sheet-content').innerHTML = '<div class="empty-state-text">Failed to load cheat sheet</div>';
+        return;
+      }
+      
+      let cheatHtml = '';
+      Object.entries(result.categories).forEach(([category, items]) => {
+        cheatHtml += `<div class="cheat-category">`;
+        cheatHtml += `<h5>${category}</h5>`;
+        items.forEach(item => {
+          cheatHtml += `
+            <div class="cheat-item">
+              <div class="cheat-pattern">${escapeHtml(item.pattern)}</div>
+              <div class="cheat-description">${item.description}</div>
+            </div>
+          `;
+        });
+        cheatHtml += `</div>`;
+      });
+      
+      document.getElementById('cheat-sheet-content').innerHTML = cheatHtml;
+    }
+
+    function displayCommonPatterns(result) {
+      if (!result.success) {
+        document.getElementById('common-patterns-content').innerHTML = '<div class="empty-state-text">Failed to load common patterns</div>';
+        return;
+      }
+      
+      let patternsHtml = '';
+      result.patterns.forEach(pattern => {
+        patternsHtml += `
+          <div class="cheat-item" style="flex-direction: column; align-items: stretch; cursor: pointer;" onclick="useCommonPattern('${escapeHtml(pattern.pattern)}', '${pattern.name}')">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+              <strong>${pattern.name}</strong>
+              <small style="color: #5f6368;">${pattern.example}</small>
+            </div>
+            <div class="cheat-pattern" style="margin: 2px 0; min-width: auto;">${escapeHtml(pattern.pattern)}</div>
+            <div class="cheat-description">${pattern.description}</div>
+          </div>
+        `;
+      });
+      
+      document.getElementById('common-patterns-content').innerHTML = patternsHtml;
+    }
+
+    function useCommonPattern(pattern, name) {
+      document.getElementById('find-pattern').value = pattern;
+      switchTab('find-replace');
+      showAlert(`Pattern "${name}" loaded!`, 'success');
+    }
+
+    function loadAuditLog() {
+      document.getElementById('audit-log-content').innerHTML = '<div class="loading">Loading audit log...</div>';
+      
+      google.script.run
+        .withSuccessHandler(displayAuditLog)
+        .withFailureHandler(handleError)
+        .getAuditLog(20); // Get last 20 entries
+    }
+
+    function displayAuditLog(result) {
+      if (!result.success) {
+        document.getElementById('audit-log-content').innerHTML = '<div class="empty-state-text">Failed to load audit log</div>';
+        return;
+      }
+      
+      if (result.logs.length === 0) {
+        document.getElementById('audit-log-content').innerHTML = `
+          <div class="empty-state">
+            <div class="empty-state-icon">📋</div>
+            <div class="empty-state-text">No audit log entries</div>
+            <div class="empty-state-subtext">Operations will be logged here</div>
+          </div>
+        `;
+        return;
+      }
+      
+      let logHtml = '';
+      result.logs.forEach((log, index) => {
+        const isUndone = log.undone;
+        const timestamp = new Date(log.timestamp).toLocaleString();
+        
+        logHtml += `
+          <div class="audit-item ${isUndone ? 'undone' : ''}">
+            <div class="audit-timestamp">${timestamp} - ${log.operation}</div>
+            <div class="audit-details">
+              Pattern: ${escapeHtml(log.pattern)}<br>
+              ${log.originalvalue} → ${log.newvalue}<br>
+              Cell: ${log.sheetname} ${String.fromCharCode(64 + log.column)}${log.row}
+            </div>
+            ${!isUndone ? `<button class="btn btn-secondary" onclick="undoChange(${index})" style="font-size: 10px; padding: 2px 6px; margin-top: 4px;">Undo</button>` : '<small>Undone</small>'}
+          </div>
+        `;
+      });
+      
+      document.getElementById('audit-log-content').innerHTML = logHtml;
+    }
+
+    function refreshAuditLog() {
+      loadAuditLog();
+    }
+
+    function viewFullAuditLog() {
+      google.script.run
+        .withSuccessHandler(function() {
+          showAlert('Full audit log opened in new sheet.', 'info');
+        })
+        .withFailureHandler(handleError)
+        .viewAuditLog();
+    }
+
+    function clearAuditLog() {
+      google.script.run
+        .withSuccessHandler(function() {
+          loadAuditLog();
+        })
+        .withFailureHandler(handleError)
+        .clearAuditLog();
+    }
+
+    function undoChange(changeIndex) {
+      if (!confirm('Are you sure you want to undo this change?')) {
+        return;
+      }
+      
+      google.script.run
+        .withSuccessHandler(function(result) {
+          if (result.success) {
+            showAlert(result.message, 'success');
+            loadAuditLog();
+            loadSelectionInfo();
+          } else {
+            showAlert(result.message, 'error');
+          }
+        })
+        .withFailureHandler(handleError)
+        .undoChange(changeIndex);
+    }
+
+    // Utility functions
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function escapeRegex(string) {
+      return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    function showAlert(message, type) {
+      const alertDiv = document.createElement('div');
+      alertDiv.className = `alert alert-${type}`;
+      alertDiv.textContent = message;
+      
+      const container = document.querySelector('.container');
+      container.insertBefore(alertDiv, container.firstChild.nextSibling);
+      
+      setTimeout(() => {
+        if (alertDiv.parentNode) {
+          alertDiv.parentNode.removeChild(alertDiv);
+        }
+      }, 5000);
+    }
+
+    function handleError(error) {
+      console.error('Error:', error);
+      showAlert('An error occurred: ' + error.toString(), 'error');
+    }
+
+    // Initialize the interface when page loads
+    document.addEventListener('DOMContentLoaded', function() {
+      loadSelectionInfo();
+      
+      // Set default test pattern
+      document.getElementById('test-pattern').value = '\\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Z|a-z]{2,}\\b';
+    });
+  </script>
+</body>
+</html>
