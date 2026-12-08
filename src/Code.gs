@@ -8,6 +8,15 @@ const AUDIT_LOG_SHEET_NAME = 'RegexFlow Audit Log';
 const PATTERNS_SHEET_NAME = 'Saved Patterns';
 const SETTINGS_SHEET_NAME = 'RegexFlow Settings';
 
+// Audit log layout. 'Change ID' identifies an entry independently of its position in
+// the sheet or in the sidebar's sorted view, so undo can never target the wrong change.
+const AUDIT_LOG_HEADERS = [
+  'Timestamp', 'Operation', 'Sheet Name', 'Range', 'Pattern', 'Replacement',
+  'Original Value', 'New Value', 'Row', 'Column', 'User', 'Undone', 'Change ID'
+];
+const AUDIT_COL_UNDONE = 12;    // 1-based column of 'Undone'
+const AUDIT_COL_CHANGE_ID = 13; // 1-based column of 'Change ID'
+
 function onInstall(e) {
   onOpen(e);
 }
@@ -46,21 +55,18 @@ function initializeRegexFlow() {
     // Create Audit Log Sheet (hidden)
     let auditSheet = getOrCreateSheet(AUDIT_LOG_SHEET_NAME);
     if (auditSheet.getLastRow() <= 1) {
-      const auditHeaders = [
-        'Timestamp', 'Operation', 'Sheet Name', 'Range', 'Pattern', 'Replacement', 
-        'Original Value', 'New Value', 'Row', 'Column', 'User', 'Undone'
-      ];
-      
-      auditSheet.getRange(1, 1, 1, auditHeaders.length).setValues([auditHeaders]);
-      auditSheet.getRange(1, 1, 1, auditHeaders.length).setFontWeight('bold');
-      auditSheet.getRange(1, 1, 1, auditHeaders.length).setBackground('#1a73e8');
-      auditSheet.getRange(1, 1, 1, auditHeaders.length).setFontColor('white');
+      auditSheet.getRange(1, 1, 1, AUDIT_LOG_HEADERS.length).setValues([AUDIT_LOG_HEADERS]);
+      auditSheet.getRange(1, 1, 1, AUDIT_LOG_HEADERS.length).setFontWeight('bold');
+      auditSheet.getRange(1, 1, 1, AUDIT_LOG_HEADERS.length).setBackground('#1a73e8');
+      auditSheet.getRange(1, 1, 1, AUDIT_LOG_HEADERS.length).setFontColor('white');
       auditSheet.setFrozenRows(1);
-      
+
       // Hide the audit sheet
       auditSheet.hideSheet();
+    } else {
+      ensureAuditHeaders_(auditSheet);
     }
-    
+
     // Create Saved Patterns Sheet
     const patternsSheet = getOrCreateSheet(PATTERNS_SHEET_NAME);
     if (patternsSheet.getLastRow() <= 1) {
@@ -103,137 +109,289 @@ function initializeRegexFlow() {
   }
 }
 
+/**
+ * Converts a 1-based column index to its letter form (handles columns past Z)
+ */
+function columnToLetter_(col) {
+  let letter = '';
+  let remaining = col;
+  while (remaining > 0) {
+    const mod = (remaining - 1) % 26;
+    letter = String.fromCharCode(65 + mod) + letter;
+    remaining = Math.floor((remaining - 1) / 26);
+  }
+  return letter;
+}
+
+/**
+ * Builds A1 notation from 1-based row/column indexes
+ */
+function toA1Notation_(row, col) {
+  return columnToLetter_(col) + row;
+}
+
+/**
+ * Resolves the target of an operation into a list of ranges.
+ *
+ * 'selection' the highlighted cells, 'sheet' the active sheet's used area,
+ * 'column' the column the cursor is in, 'allSheets' every sheet in the file,
+ * or an A1 range such as "A1:C10".
+ */
+function resolveRegexRanges_(targetRange) {
+  const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+
+  if (targetRange === 'allSheets') {
+    const sheets = spreadsheet.getSheets();
+    const ranges = [];
+    for (let i = 0; i < sheets.length; i++) {
+      const candidate = sheets[i];
+      const name = candidate.getName();
+      // Never rewrite the add-on's own bookkeeping sheets.
+      if (name === AUDIT_LOG_SHEET_NAME || name === PATTERNS_SHEET_NAME ||
+          name === SETTINGS_SHEET_NAME || dataOpsIsInternalSheet_(name)) {
+        continue;
+      }
+      if (candidate.getLastRow() === 0 || candidate.getLastColumn() === 0) continue;
+      ranges.push({ sheet: candidate, range: candidate.getDataRange() });
+    }
+    if (ranges.length === 0) {
+      throw new Error('No sheet in this spreadsheet holds any data.');
+    }
+    return ranges;
+  }
+
+  const sheet = SpreadsheetApp.getActiveSheet();
+
+  if (targetRange === 'sheet') {
+    return [{ sheet: sheet, range: sheet.getDataRange() }];
+  }
+  if (targetRange === 'column') {
+    const activeRange = sheet.getActiveRange();
+    if (!activeRange) throw new Error('Put the cursor in the column you want to work on.');
+    return [{ sheet: sheet, range: sheet.getRange(1, activeRange.getColumn(), Math.max(1, sheet.getLastRow()), 1) }];
+  }
+  if (typeof targetRange === 'string' && targetRange.indexOf(':') !== -1) {
+    return [{ sheet: sheet, range: sheet.getRange(targetRange) }];
+  }
+
+  const selected = sheet.getActiveRange();
+  if (!selected) throw new Error('Select the cells you want to work on first.');
+  return [{ sheet: sheet, range: selected }];
+}
+
+/**
+ * Builds the regex and the replacement, expanding ${name} into the $<name> form
+ * the engine understands so named capture groups work either way round.
+ */
+function buildRegexOperation_(operationData) {
+  const pattern = operationData.pattern;
+  const flags = operationData.flags || 'g';
+  const caseSensitive = operationData.caseSensitive !== false;
+  const wholeWords = operationData.wholeWords || false;
+
+  if (!pattern || pattern.trim() === '') {
+    throw new Error('Pattern cannot be empty.');
+  }
+
+  let finalFlags = flags;
+  if (!caseSensitive && finalFlags.indexOf('i') === -1) finalFlags += 'i';
+
+  let finalPattern = pattern;
+  if (wholeWords) finalPattern = `\\b${pattern}\\b`;
+
+  let regex;
+  try {
+    regex = new RegExp(finalPattern, finalFlags);
+  } catch (regexError) {
+    throw new Error('Invalid regex pattern: ' + regexError.message);
+  }
+
+  const groupNames = regexFlowNamedGroups_(finalPattern);
+  const replacement = regexFlowExpandReplacement_(operationData.replacement || '', groupNames);
+
+  return {
+    regex: regex,
+    finalPattern: finalPattern,
+    finalFlags: finalFlags,
+    replacement: replacement,
+    groupNames: groupNames
+  };
+}
+
 function performRegexOperation(operationData) {
   try {
-    const pattern = operationData.pattern;
-    const replacement = operationData.replacement || '';
-    const flags = operationData.flags || 'g';
-    const caseSensitive = operationData.caseSensitive !== false;
-    const wholeWords = operationData.wholeWords || false;
     const targetRange = operationData.targetRange || 'selection';
-    
-    if (!pattern || pattern.trim() === '') {
-      return { success: false, message: 'Pattern cannot be empty.' };
-    }
-    
-    // Validate regex pattern
+
+    let built;
+    let ranges;
     try {
-      new RegExp(pattern, flags);
-    } catch (regexError) {
-      return { success: false, message: 'Invalid regex pattern: ' + regexError.message };
+      built = buildRegexOperation_(operationData);
+      ranges = resolveRegexRanges_(targetRange);
+    } catch (setupError) {
+      return { success: false, message: setupError.message };
     }
-    
-    const sheet = SpreadsheetApp.getActiveSheet();
-    let range;
-    
-    // Determine target range
-    if (targetRange === 'selection') {
-      range = sheet.getActiveRange();
-    } else if (targetRange === 'sheet') {
-      range = sheet.getDataRange();
-    } else if (targetRange === 'column') {
-      const activeRange = sheet.getActiveRange();
-      const column = activeRange.getColumn();
-      range = sheet.getRange(1, column, sheet.getLastRow(), 1);
-    } else if (typeof targetRange === 'string' && targetRange.includes(':')) {
-      // Custom range like "A1:C10"
-      range = sheet.getRange(targetRange);
-    } else {
-      range = sheet.getActiveRange();
-    }
-    
-    if (!range) {
-      return { success: false, message: 'No valid range selected.' };
-    }
-    
-    const values = range.getValues();
-    const newValues = [];
+
+    const regex = built.regex;
+    const replacement = built.replacement;
     const changes = [];
-    
+    const pendingLogs = [];
+    const writes = [];
+    const snapshotBlocks = [];
+    const confirmTargets = [];
+
     let totalChanges = 0;
     let cellsProcessed = 0;
-    
-    // Build final regex with proper flags
-    let finalFlags = flags;
-    if (!caseSensitive && !finalFlags.includes('i')) {
-      finalFlags += 'i';
-    }
-    
-    let finalPattern = pattern;
-    if (wholeWords) {
-      finalPattern = `\\b${pattern}\\b`;
-    }
-    
-    const regex = new RegExp(finalPattern, finalFlags);
-    
-    for (let row = 0; row < values.length; row++) {
-      const newRow = [];
-      
-      for (let col = 0; col < values[row].length; col++) {
-        const originalValue = values[row][col];
-        const originalString = originalValue.toString();
-        cellsProcessed++;
-        
-        let newValue = originalString;
-        if (originalString.match(regex)) {
-          newValue = originalString.replace(regex, replacement);
-          
-          if (newValue !== originalString) {
-            totalChanges++;
-            
-            // Log the change
-            logChange({
-              operation: 'Find & Replace',
-              sheetName: sheet.getName(),
-              range: range.getA1Notation(),
-              pattern: finalPattern,
-              replacement: replacement,
-              originalValue: originalString,
-              newValue: newValue,
-              row: range.getRow() + row,
-              column: range.getColumn() + col,
-              flags: finalFlags
-            });
-            
-            changes.push({
-              row: row,
-              col: col,
-              originalValue: originalString,
-              newValue: newValue,
-              cellAddress: `${String.fromCharCode(65 + range.getColumn() + col - 1)}${range.getRow() + row}`
-            });
+    let sheetsChanged = 0;
+    let formulaCellsSkipped = 0;
+
+    for (let r = 0; r < ranges.length; r++) {
+      const sheet = ranges[r].sheet;
+      const range = ranges[r].range;
+      const values = range.getValues();
+      // getValues reports a formula's RESULT. Replacing inside that result and
+      // writing it back would delete the formula, so formula cells are skipped
+      // and their formula text is put back into `values` too — that array is
+      // what the undo snapshot stores.
+      const formulas = range.getFormulas();
+      const sheetName = sheet.getName();
+      const rangeNotation = range.getA1Notation();
+      const firstRow = range.getRow();
+      const firstColumn = range.getColumn();
+      const newValues = [];
+      let rangeChanges = 0;
+
+      for (let row = 0; row < values.length; row++) {
+        const newRow = [];
+
+        for (let col = 0; col < values[row].length; col++) {
+          if (formulas[row][col]) {
+            values[row][col] = formulas[row][col];
+            newRow.push(formulas[row][col]);
+            formulaCellsSkipped++;
+            continue;
+          }
+
+          const originalValue = values[row][col];
+          const originalString = originalValue === null || originalValue === undefined
+            ? '' : originalValue.toString();
+          cellsProcessed++;
+
+          let newValue = originalString;
+          if (dataOpsIsDate_(originalValue)) {
+            newRow.push(originalValue); // dates are left alone
+            continue;
+          }
+
+          regex.lastIndex = 0;
+          if (regex.test(originalString)) {
+            regex.lastIndex = 0;
+            newValue = originalString.replace(regex, replacement);
+
+            if (newValue !== originalString) {
+              totalChanges++;
+              rangeChanges++;
+
+              pendingLogs.push({
+                operation: 'Find & Replace',
+                sheetName: sheetName,
+                range: rangeNotation,
+                pattern: built.finalPattern,
+                replacement: replacement,
+                originalValue: originalString,
+                newValue: newValue,
+                row: firstRow + row,
+                column: firstColumn + col,
+                flags: built.finalFlags
+              });
+
+              if (changes.length < 50) {
+                changes.push({
+                  row: row,
+                  col: col,
+                  sheetName: sheetName,
+                  originalValue: originalString,
+                  newValue: newValue,
+                  cellAddress: toA1Notation_(firstRow + row, firstColumn + col)
+                });
+              }
+            }
+          }
+
+          // Preserve original data type where the result still reads as one.
+          if (typeof originalValue === 'number' && newValue !== '' && !isNaN(parseFloat(newValue))) {
+            newRow.push(parseFloat(newValue));
+          } else {
+            newRow.push(newValue);
           }
         }
-        
-        // Preserve original data type if possible
-        if (typeof originalValue === 'number' && !isNaN(parseFloat(newValue))) {
-          newRow.push(parseFloat(newValue));
-        } else if (originalValue instanceof Date) {
-          newRow.push(originalValue); // Don't modify dates unless specifically needed
-        } else {
-          newRow.push(newValue);
-        }
+
+        newValues.push(newRow);
       }
-      
-      newValues.push(newRow);
+
+      if (rangeChanges > 0) {
+        sheetsChanged++;
+        writes.push({ range: range, values: newValues });
+        snapshotBlocks.push({
+          kind: 'values',
+          sheetName: sheetName,
+          row: firstRow,
+          column: firstColumn,
+          values: values
+        });
+        confirmTargets.push({ name: sheetName, rows: values.length });
+      }
     }
-    
-    // Apply changes if any were made
-    if (totalChanges > 0) {
-      range.setValues(newValues);
-      
-      // Update pattern usage if it's a saved pattern
-      updatePatternUsage(pattern, replacement);
+
+    const formulaNote = formulaCellsSkipped
+      ? ` ${formulaCellsSkipped} cell(s) holding formulas were left alone.`
+      : '';
+
+    if (totalChanges === 0) {
+      return {
+        success: true,
+        message: `Nothing matched: 0 change(s) in ${cellsProcessed} cell(s).${formulaNote}`,
+        totalChanges: 0,
+        cellsProcessed: cellsProcessed,
+        sheetsChanged: 0,
+        formulaCellsSkipped: formulaCellsSkipped,
+        changes: []
+      };
     }
-    
+
+    const confirmation = dataOpsConfirmDestructive_(
+      'Replace across ' + sheetsChanged + ' sheet(s)',
+      'This rewrites ' + totalChanges + ' cell value(s) in:',
+      confirmTargets
+    );
+    if (!confirmation.proceed) {
+      return { success: false, cancelled: true, message: confirmation.message };
+    }
+
+    const snapshot = dataOpsSaveSnapshot_('Regex replace', snapshotBlocks);
+
+    // One setValues per range, never per cell.
+    for (let w = 0; w < writes.length; w++) {
+      writes[w].range.setValues(writes[w].values);
+    }
+
+    const batchId = logChanges_(pendingLogs);
+    updatePatternUsage(operationData.pattern, operationData.replacement || '');
+
     return {
       success: true,
-      message: `Operation completed: ${totalChanges} change(s) made in ${cellsProcessed} cell(s)`,
+      message: `Replaced ${totalChanges} value(s) across ${sheetsChanged} sheet(s), scanning ${cellsProcessed} cell(s).${formulaNote}`,
       totalChanges: totalChanges,
       cellsProcessed: cellsProcessed,
-      changes: changes.slice(0, 50) // Limit preview to 50 changes
+      sheetsChanged: sheetsChanged,
+      formulaCellsSkipped: formulaCellsSkipped,
+      namedGroups: built.groupNames,
+      batchId: batchId.length ? String(batchId[0]).split('-').slice(0, 2).join('-') : '',
+      undoId: snapshot.saved ? snapshot.id : '',
+      undoAvailable: snapshot.saved === true,
+      undoUnavailableReason: snapshot.saved ? '' : snapshot.reason,
+      changes: changes
     };
-    
+
   } catch (error) {
     console.error('Error performing regex operation:', error);
     return { success: false, message: 'Failed to perform operation: ' + error.message };
@@ -242,103 +400,86 @@ function performRegexOperation(operationData) {
 
 function previewRegexOperation(operationData) {
   try {
-    const pattern = operationData.pattern;
-    const replacement = operationData.replacement || '';
-    const flags = operationData.flags || 'g';
-    const caseSensitive = operationData.caseSensitive !== false;
-    const wholeWords = operationData.wholeWords || false;
     const targetRange = operationData.targetRange || 'selection';
-    const previewLimit = 20; // Limit preview to first 20 matches
-    
-    if (!pattern || pattern.trim() === '') {
-      return { success: false, message: 'Pattern cannot be empty.' };
-    }
-    
-    // Validate regex pattern
+    const previewLimit = 20;
+
+    let built;
+    let ranges;
     try {
-      new RegExp(pattern, flags);
-    } catch (regexError) {
-      return { success: false, message: 'Invalid regex pattern: ' + regexError.message };
+      built = buildRegexOperation_(operationData);
+      ranges = resolveRegexRanges_(targetRange);
+    } catch (setupError) {
+      return { success: false, message: setupError.message };
     }
-    
-    const sheet = SpreadsheetApp.getActiveSheet();
-    let range;
-    
-    // Determine target range (same logic as performRegexOperation)
-    if (targetRange === 'selection') {
-      range = sheet.getActiveRange();
-    } else if (targetRange === 'sheet') {
-      range = sheet.getDataRange();
-    } else if (targetRange === 'column') {
-      const activeRange = sheet.getActiveRange();
-      const column = activeRange.getColumn();
-      range = sheet.getRange(1, column, sheet.getLastRow(), 1);
-    } else if (typeof targetRange === 'string' && targetRange.includes(':')) {
-      range = sheet.getRange(targetRange);
-    } else {
-      range = sheet.getActiveRange();
-    }
-    
-    const values = range.getValues();
+
+    const regex = built.regex;
     const previews = [];
-    
-    // Build final regex
-    let finalFlags = flags;
-    if (!caseSensitive && !finalFlags.includes('i')) {
-      finalFlags += 'i';
-    }
-    
-    let finalPattern = pattern;
-    if (wholeWords) {
-      finalPattern = `\\b${pattern}\\b`;
-    }
-    
-    const regex = new RegExp(finalPattern, finalFlags);
-    
-    let previewCount = 0;
-    
-    for (let row = 0; row < values.length && previewCount < previewLimit; row++) {
-      for (let col = 0; col < values[row].length && previewCount < previewLimit; col++) {
-        const originalValue = values[row][col].toString();
-        
-        if (originalValue.match(regex)) {
-          const newValue = originalValue.replace(regex, replacement);
-          
-          if (newValue !== originalValue) {
+    const perSheet = [];
+
+    let totalMatches = 0;
+    let changedCells = 0;
+    let cellsScanned = 0;
+
+    for (let r = 0; r < ranges.length; r++) {
+      const sheet = ranges[r].sheet;
+      const range = ranges[r].range;
+      const values = range.getValues();
+      const firstRow = range.getRow();
+      const firstColumn = range.getColumn();
+      let sheetChanged = 0;
+
+      for (let row = 0; row < values.length; row++) {
+        for (let col = 0; col < values[row].length; col++) {
+          const cell = values[row][col];
+          if (dataOpsIsDate_(cell)) { cellsScanned++; continue; }
+
+          const originalValue = cell === null || cell === undefined ? '' : cell.toString();
+          cellsScanned++;
+
+          regex.lastIndex = 0;
+          const found = originalValue.match(regex);
+          if (!found) continue;
+          totalMatches += found.length;
+
+          regex.lastIndex = 0;
+          const newValue = originalValue.replace(regex, built.replacement);
+          if (newValue === originalValue) continue;
+
+          changedCells++;
+          sheetChanged++;
+
+          if (previews.length < previewLimit) {
             previews.push({
-              cellAddress: `${String.fromCharCode(65 + range.getColumn() + col - 1)}${range.getRow() + row}`,
+              sheetName: sheet.getName(),
+              cellAddress: toA1Notation_(firstRow + row, firstColumn + col),
               originalValue: originalValue,
               newValue: newValue,
-              row: range.getRow() + row,
-              col: range.getColumn() + col
+              row: firstRow + row,
+              col: firstColumn + col
             });
-            
-            previewCount++;
           }
         }
       }
-    }
-    
-    // Count total matches without replacement
-    let totalMatches = 0;
-    for (let row = 0; row < values.length; row++) {
-      for (let col = 0; col < values[row].length; col++) {
-        const value = values[row][col].toString();
-        const matches = value.match(regex);
-        if (matches) {
-          totalMatches += matches.length;
-        }
+
+      if (sheetChanged > 0) {
+        perSheet.push({ sheetName: sheet.getName(), a1: range.getA1Notation(), changes: sheetChanged });
       }
     }
-    
+
     return {
       success: true,
       previews: previews,
+      perSheet: perSheet,
+      sheetsScanned: ranges.length,
+      cellsScanned: cellsScanned,
+      changedCells: changedCells,
       totalMatches: totalMatches,
+      namedGroups: built.groupNames,
+      expandedReplacement: built.replacement,
       previewLimit: previewLimit,
-      hasMoreMatches: totalMatches > previewLimit
+      hasMoreMatches: changedCells > previews.length
     };
-    
+
   } catch (error) {
     console.error('Error previewing regex operation:', error);
     return { success: false, message: 'Failed to generate preview: ' + error.message };
@@ -493,12 +634,50 @@ function updatePatternUsage(pattern, replacement) {
   }
 }
 
-function logChange(changeData) {
+/**
+ * Makes sure the audit sheet carries the current header row, including the
+ * 'Change ID' column added for reliable undo. Logs written before it existed keep
+ * working; they are addressed by their sheet row instead.
+ */
+function ensureAuditHeaders_(auditSheet) {
   try {
+    if (auditSheet.getLastRow() === 0) {
+      auditSheet.getRange(1, 1, 1, AUDIT_LOG_HEADERS.length).setValues([AUDIT_LOG_HEADERS]);
+      auditSheet.setFrozenRows(1);
+      return;
+    }
+
+    const headerWidth = Math.max(auditSheet.getLastColumn(), AUDIT_LOG_HEADERS.length);
+    const headers = auditSheet.getRange(1, 1, 1, headerWidth).getValues()[0];
+
+    if (headers[AUDIT_COL_CHANGE_ID - 1] !== 'Change ID') {
+      auditSheet.getRange(1, AUDIT_COL_CHANGE_ID).setValue('Change ID');
+    }
+  } catch (error) {
+    console.error('Error ensuring audit headers:', error);
+  }
+}
+
+/**
+ * Writes a batch of audit entries in ONE setValues call.
+ * The previous implementation appended a row per changed cell, so a 10,000-cell
+ * replace meant 10,000 appendRow calls and a guaranteed timeout.
+ */
+function logChanges_(changes) {
+  try {
+    if (!changes || changes.length === 0) {
+      return [];
+    }
+
     const auditSheet = getOrCreateSheet(AUDIT_LOG_SHEET_NAME);
-    
-    const newRow = [
-      new Date(),
+    ensureAuditHeaders_(auditSheet);
+
+    const timestamp = new Date();
+    const user = Session.getActiveUser().getEmail(); // resolved once for the whole batch
+    const batchId = timestamp.getTime();
+
+    const rows = changes.map((changeData, index) => [
+      timestamp,
       changeData.operation || 'Find & Replace',
       changeData.sheetName || '',
       changeData.range || '',
@@ -508,84 +687,254 @@ function logChange(changeData) {
       changeData.newValue || '',
       changeData.row || '',
       changeData.column || '',
-      Session.getActiveUser().getEmail(),
-      false // Not undone
-    ];
-    
-    auditSheet.appendRow(newRow);
-    
+      user,
+      false, // Not undone
+      `RF-${batchId}-${index}`
+    ]);
+
+    const startRow = Math.max(auditSheet.getLastRow(), 1) + 1;
+    auditSheet.getRange(startRow, 1, rows.length, AUDIT_LOG_HEADERS.length).setValues(rows);
+
+    return rows.map(row => row[AUDIT_COL_CHANGE_ID - 1]);
+
   } catch (error) {
-    console.error('Error logging change:', error);
+    console.error('Error logging changes:', error);
+    return [];
   }
+}
+
+function logChange(changeData) {
+  const ids = logChanges_([changeData]);
+  return ids.length > 0 ? ids[0] : null;
 }
 
 function getAuditLog(limit) {
   try {
     limit = limit || 100;
-    
+
     const sheet = getOrCreateSheet(AUDIT_LOG_SHEET_NAME);
     const data = sheet.getDataRange().getValues();
-    
+
     if (data.length <= 1) {
       return { success: true, logs: [] };
     }
-    
+
     const headers = data[0];
-    const logs = data.slice(1, limit + 1).map(row => {
+    const rows = data.slice(1);
+
+    // Take the MOST RECENT entries. Taking the first N and then sorting descending
+    // made every recent operation invisible once the log exceeded the limit.
+    const start = Math.max(0, rows.length - limit);
+
+    const logs = rows.slice(start).map((row, index) => {
       const log = {};
-      headers.forEach((header, index) => {
-        log[header.toLowerCase().replace(/\s+/g, '')] = row[index];
+      headers.forEach((header, colIndex) => {
+        if (header) {
+          log[String(header).toLowerCase().replace(/\s+/g, '')] = row[colIndex];
+        }
       });
+
+      // Sheet row of this entry: header row + offset within the data rows
+      const sheetRow = start + index + 2;
+      // Entries written before Change IDs existed are addressed by their sheet row
+      log.changeid = log.changeid ? String(log.changeid) : `row:${sheetRow}`;
+
       return log;
     });
-    
+
     // Sort by timestamp descending (most recent first)
     logs.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-    
+
     return { success: true, logs: logs };
-    
+
   } catch (error) {
     console.error('Error getting audit log:', error);
     return { success: false, message: 'Failed to get audit log: ' + error.message };
   }
 }
 
-function undoChange(changeIndex) {
+/**
+ * Finds the data-array index of an audit entry by its stable Change ID.
+ * Returns -1 when no entry matches.
+ */
+function resolveAuditRow_(data, changeId) {
+  if (changeId === null || changeId === undefined || changeId === '') {
+    return -1;
+  }
+
+  const id = String(changeId);
+
+  for (let i = 1; i < data.length; i++) {
+    if (data[i][AUDIT_COL_CHANGE_ID - 1] && String(data[i][AUDIT_COL_CHANGE_ID - 1]) === id) {
+      return i;
+    }
+  }
+
+  const legacy = id.match(/^row:(\d+)$/);
+  if (legacy) {
+    const index = parseInt(legacy[1], 10) - 1; // data index = sheet row - 1
+    if (index >= 1 && index < data.length) {
+      return index;
+    }
+  }
+
+  return -1;
+}
+
+/**
+ * Undoes a single logged change. Takes the entry's stable Change ID — the sidebar
+ * shows the log sorted by timestamp, so a display index did not identify a row.
+ */
+function undoChange(changeId) {
   try {
     const auditSheet = getOrCreateSheet(AUDIT_LOG_SHEET_NAME);
     const data = auditSheet.getDataRange().getValues();
-    
-    if (changeIndex < 1 || changeIndex >= data.length) {
-      return { success: false, message: 'Invalid change index.' };
+
+    const rowIndex = resolveAuditRow_(data, changeId);
+    if (rowIndex === -1) {
+      return { success: false, message: 'Change not found in the audit log.' };
     }
-    
-    const changeRow = data[changeIndex];
+
+    const changeRow = data[rowIndex];
     const sheetName = changeRow[2];
     const row = changeRow[8];
     const column = changeRow[9];
     const originalValue = changeRow[6];
-    const isUndone = changeRow[11];
-    
-    if (isUndone) {
+    const isUndone = changeRow[AUDIT_COL_UNDONE - 1];
+
+    if (isUndone === true || isUndone === 'TRUE') {
       return { success: false, message: 'Change has already been undone.' };
     }
-    
+
+    if (!row || !column) {
+      return { success: false, message: 'Audit entry is missing the target cell.' };
+    }
+
     // Apply the undo
     const targetSheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName);
     if (!targetSheet) {
       return { success: false, message: 'Target sheet not found.' };
     }
-    
+
     targetSheet.getRange(row, column).setValue(originalValue);
-    
+
     // Mark as undone
-    auditSheet.getRange(changeIndex + 1, 12).setValue(true);
-    
+    auditSheet.getRange(rowIndex + 1, AUDIT_COL_UNDONE).setValue(true);
+
     return { success: true, message: 'Change undone successfully!' };
-    
+
   } catch (error) {
     console.error('Error undoing change:', error);
     return { success: false, message: 'Failed to undo change: ' + error.message };
+  }
+}
+
+/**
+ * Undoes every change made by one operation, not one cell at a time.
+ *
+ * Audit entries carry an ID of the form RF-<batch>-<index>, so a whole run is
+ * identified by its batch. Restoring is grouped per sheet and written with one
+ * setValues per contiguous block, and the log rows are marked undone in a
+ * single write.
+ */
+function undoBatch(batchId) {
+  try {
+    if (!batchId) return { success: false, message: 'No operation was selected.' };
+
+    const auditSheet = getOrCreateSheet(AUDIT_LOG_SHEET_NAME);
+    const lastRow = auditSheet.getLastRow();
+    if (lastRow < 2) return { success: false, message: 'The audit log is empty.' };
+
+    const data = auditSheet.getRange(1, 1, lastRow, AUDIT_LOG_HEADERS.length).getValues();
+    const wanted = String(batchId);
+    const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+    const undoneFlags = [];
+    const bySheet = {};
+
+    let restored = 0;
+    let alreadyUndone = 0;
+    let missingSheets = [];
+
+    for (let i = 1; i < data.length; i++) {
+      const id = String(data[i][AUDIT_COL_CHANGE_ID - 1] || '');
+      const parts = id.split('-');
+      const batch = parts.length >= 2 ? parts[0] + '-' + parts[1] : '';
+      const isMatch = batch === wanted || id === wanted;
+      const flag = data[i][AUDIT_COL_UNDONE - 1];
+      const wasUndone = flag === true || flag === 'TRUE' || flag === 'true';
+
+      if (!isMatch) {
+        undoneFlags.push([flag]);
+        continue;
+      }
+      if (wasUndone) {
+        alreadyUndone++;
+        undoneFlags.push([flag]);
+        continue;
+      }
+
+      const sheetName = String(data[i][2] || '');
+      const row = Number(data[i][8]);
+      const column = Number(data[i][9]);
+      if (!sheetName || !row || !column) {
+        undoneFlags.push([flag]);
+        continue;
+      }
+
+      if (!bySheet[sheetName]) bySheet[sheetName] = [];
+      bySheet[sheetName].push({ row: row, column: column, value: data[i][6] });
+      undoneFlags.push([true]);
+      restored++;
+    }
+
+    if (restored === 0) {
+      return {
+        success: false,
+        message: alreadyUndone > 0
+          ? 'Every change in that operation has already been undone.'
+          : 'No changes were found for that operation.'
+      };
+    }
+
+    for (const sheetName in bySheet) {
+      if (!Object.prototype.hasOwnProperty.call(bySheet, sheetName)) continue;
+      const target = spreadsheet.getSheetByName(sheetName);
+      if (!target) { missingSheets.push(sheetName); continue; }
+
+      // Rebuild the affected rectangle once and write it in one call rather
+      // than issuing a setValue per logged cell.
+      const cells = bySheet[sheetName];
+      let minRow = cells[0].row, maxRow = cells[0].row;
+      let minColumn = cells[0].column, maxColumn = cells[0].column;
+
+      for (let c = 1; c < cells.length; c++) {
+        if (cells[c].row < minRow) minRow = cells[c].row;
+        if (cells[c].row > maxRow) maxRow = cells[c].row;
+        if (cells[c].column < minColumn) minColumn = cells[c].column;
+        if (cells[c].column > maxColumn) maxColumn = cells[c].column;
+      }
+
+      const block = target.getRange(minRow, minColumn, maxRow - minRow + 1, maxColumn - minColumn + 1).getValues();
+      for (let c = 0; c < cells.length; c++) {
+        block[cells[c].row - minRow][cells[c].column - minColumn] = cells[c].value;
+      }
+      target.getRange(minRow, minColumn, block.length, block[0].length).setValues(block);
+    }
+
+    auditSheet.getRange(2, AUDIT_COL_UNDONE, undoneFlags.length, 1).setValues(undoneFlags);
+
+    return {
+      success: true,
+      restored: restored,
+      alreadyUndone: alreadyUndone,
+      missingSheets: missingSheets,
+      message: 'Restored ' + restored + ' cell value(s)' +
+        (missingSheets.length ? '. These sheets no longer exist: ' + missingSheets.join(', ') : '.')
+    };
+
+  } catch (error) {
+    console.error('Error undoing batch:', error);
+    return { success: false, message: 'Failed to undo the operation: ' + error.message };
   }
 }
 

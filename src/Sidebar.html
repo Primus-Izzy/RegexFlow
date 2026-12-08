@@ -415,7 +415,7 @@
     }
 
     .pattern-category {
-      font-size: 10px;
+      font-size: 11px;
       background-color: #e8f0fe;
       color: #1a73e8;
       padding: 2px 6px;
@@ -439,7 +439,7 @@
     }
 
     .pattern-actions button {
-      font-size: 10px;
+      font-size: 11px;
       padding: 4px 8px;
       margin-right: 4px;
     }
@@ -465,7 +465,7 @@
 
     .audit-timestamp {
       color: #5f6368;
-      font-size: 10px;
+      font-size: 11px;
     }
 
     .audit-details {
@@ -565,7 +565,7 @@
       
       .tab {
         flex-basis: 25%;
-        font-size: 10px;
+        font-size: 11px;
         padding: 6px 2px;
       }
       
@@ -582,6 +582,23 @@
         min-width: auto;
       }
     }
+  </style>
+
+  <style>
+    /* Named groups, pattern library and operation undo — 300px safe */
+    .rf-note { font-size: 12px; color: #5f6368; line-height: 1.4; margin: 6px 0 10px; }
+    .rf-select, .rf-input { width: 100%; max-width: 100%; padding: 6px 8px; border: 1px solid #dadce0;
+        border-radius: 4px; font-size: 12px; background: #fff; color: #202124; }
+    .rf-card { border: 1px solid #e0e0e0; border-radius: 4px; padding: 8px; margin-bottom: 8px; }
+    .rf-card-title { font-weight: 600; font-size: 12px; color: #202124; }
+    .rf-tag { display: inline-block; background: #e8f0fe; color: #1967d2; border-radius: 3px;
+        padding: 1px 6px; font-size: 11px; margin-left: 4px; }
+    .rf-mono { font-family: monospace; font-size: 11.5px; word-break: break-all; color: #b3261e; }
+    .rf-scroll { max-height: 260px; overflow-y: auto; overflow-x: hidden; }
+    .rf-status { padding: 8px; border-radius: 4px; margin-top: 8px; font-size: 12px; line-height: 1.4; }
+    .rf-ok { background: #e6f4ea; color: #137333; }
+    .rf-bad { background: #fce8e6; color: #b3261e; }
+    .rf-info { background: #e8f0fe; color: #1967d2; }
   </style>
 </head>
 <body>
@@ -615,7 +632,12 @@
 
         <div class="form-group">
           <label for="replace-text">Replace With</label>
-          <textarea id="replace-text" placeholder="Enter replacement text (use $1, $2 for groups)...">EMAIL_FOUND</textarea>
+          <textarea id="replace-text" placeholder="Replacement text. Use $1 for numbered groups, or ${name} for named ones.">EMAIL_FOUND</textarea>
+        </div>
+
+        <div class="form-group">
+          <button class="btn btn-secondary" onclick="rfInspectGroups()">Show named capture groups</button>
+          <div class="rf-note" id="rf-groups-note">A pattern like (?&lt;area&gt;\d{3})(?&lt;rest&gt;\d+) can be rebuilt in the replacement as ${area}-${rest}.</div>
         </div>
 
         <div class="form-group">
@@ -659,6 +681,12 @@
               <label>
                 <input type="radio" name="target" value="sheet">
                 Entire Sheet
+              </label>
+            </div>
+            <div class="target-option">
+              <label>
+                <input type="radio" name="target" value="allSheets">
+                Every sheet
               </label>
             </div>
           </div>
@@ -771,6 +799,20 @@
         </form>
       </div>
 
+      <div class="regex-panel">
+        <h4>Pattern library</h4>
+        <div class="rf-note">International formats belong to a standard, not a country. Country-specific entries are labelled with the country they apply to, and only hold true there.</div>
+        <div class="form-group">
+          <label for="rf-library-filter">Show patterns for</label>
+          <select class="rf-select" id="rf-library-filter" onchange="rfRenderLibrary()">
+            <option value="">Everything</option>
+          </select>
+        </div>
+        <div id="rf-library-list" class="rf-scroll">
+          <div class="loading">Loading the pattern library...</div>
+        </div>
+      </div>
+
       <div id="saved-patterns-list">
         <div class="loading">Loading saved patterns...</div>
       </div>
@@ -799,6 +841,17 @@
         <button class="btn btn-secondary" onclick="refreshAuditLog()">Refresh</button>
         <button class="btn btn-warning" onclick="viewFullAuditLog()">View Full Log</button>
         <button class="btn btn-danger" onclick="clearAuditLog()">Clear Log</button>
+      </div>
+
+      <div class="regex-panel">
+        <h4>Undo a whole operation</h4>
+        <div class="rf-note">Each run stores an undo point covering every cell it changed, so a replace across a whole sheet is put back in one step rather than a cell at a time.</div>
+        <div class="btn-group">
+          <button class="btn btn-secondary" onclick="rfLoadUndo()">Refresh</button>
+          <button class="btn btn-warning" onclick="rfUndoLast()">Undo last run</button>
+        </div>
+        <div id="rf-undo-list" class="rf-scroll"></div>
+        <div id="rf-undo-status"></div>
       </div>
 
       <div class="audit-log" id="audit-log-content">
@@ -847,8 +900,8 @@
       currentSelection = result;
       
       const infoHtml = `
-        <strong>Current Selection:</strong> ${result.sheetName} - ${result.range} 
-        (${result.numRows} row${result.numRows !== 1 ? 's' : ''}, ${result.numCols} column${result.numCols !== 1 ? 's' : ''})
+        <strong>Current Selection:</strong> ${escapeHtml(result.sheetName)} - ${escapeHtml(result.range)}
+        (${escapeHtml(String(result.numRows))} row${result.numRows !== 1 ? 's' : ''}, ${escapeHtml(String(result.numCols))} column${result.numCols !== 1 ? 's' : ''})
       `;
       
       document.getElementById('selection-info').innerHTML = infoHtml;
@@ -911,7 +964,7 @@
       const previewContent = document.getElementById('preview-content');
       
       if (!result.success) {
-        previewContent.innerHTML = `<div class="test-result error">${result.message}</div>`;
+        previewContent.innerHTML = `<div class="test-result error">${escapeHtml(result.message)}</div>`;
         return;
       }
       
@@ -920,16 +973,20 @@
         return;
       }
       
-      let previewHtml = `<p><strong>${result.totalMatches} match${result.totalMatches !== 1 ? 'es' : ''} found</strong></p>`;
+      let previewHtml = `<p><strong>${escapeHtml(String(result.totalMatches))} match${result.totalMatches !== 1 ? 'es' : ''} found</strong></p>`;
+      previewHtml += `<p>${escapeHtml(String(result.changedCells))} cell(s) would change across ${escapeHtml(String(result.sheetsScanned))} sheet(s), scanning ${escapeHtml(String(result.cellsScanned))} cell(s).</p>`;
+      if (result.namedGroups && result.namedGroups.length) {
+        previewHtml += `<p>Named groups in this pattern: ${escapeHtml(result.namedGroups.join(', '))}. Replacement used: ${escapeHtml(result.expandedReplacement)}</p>`;
+      }
       
       if (result.hasMoreMatches) {
-        previewHtml += `<p><em>Showing first ${result.previewLimit} changes:</em></p>`;
+        previewHtml += `<p><em>Showing the first ${escapeHtml(String(result.previewLimit))} changes:</em></p>`;
       }
       
       result.previews.forEach(preview => {
         previewHtml += `
           <div class="preview-item">
-            <div class="preview-cell">Cell ${preview.cellAddress}</div>
+            <div class="preview-cell">${escapeHtml(preview.sheetName || '')} ${escapeHtml(preview.cellAddress)}</div>
             <div class="preview-before">Before: ${escapeHtml(preview.originalValue)}</div>
             <div class="preview-after">After: ${escapeHtml(preview.newValue)}</div>
           </div>
@@ -1006,14 +1063,14 @@
       const resultsDiv = document.getElementById('test-results');
       
       if (!result.success) {
-        resultsDiv.innerHTML = `<div class="test-result error">${result.message}</div>`;
+        resultsDiv.innerHTML = `<div class="test-result error">${escapeHtml(result.message)}</div>`;
         return;
       }
-      
+
       let resultsHtml = `
         <div class="test-result">
-          <strong>Pattern:</strong> /${result.pattern}/${result.flags}<br>
-          <strong>Matches Found:</strong> ${result.matchCount}
+          <strong>Pattern:</strong> /${escapeHtml(result.pattern)}/${escapeHtml(result.flags)}<br>
+          <strong>Matches Found:</strong> ${escapeHtml(String(result.matchCount))}
         </div>
       `;
       
@@ -1021,9 +1078,9 @@
         resultsHtml += '<div class="test-result">';
         resultsHtml += '<strong>Matches:</strong><br>';
         result.matchDetails.forEach((match, index) => {
-          resultsHtml += `${index + 1}. "${match.match}" at position ${match.index}`;
+          resultsHtml += `${index + 1}. "${escapeHtml(match.match)}" at position ${match.index}`;
           if (match.groups.length > 0) {
-            resultsHtml += ` (groups: ${match.groups.join(', ')})`;
+            resultsHtml += ` (groups: ${escapeHtml(match.groups.join(', '))})`;
           }
           resultsHtml += '<br>';
         });
@@ -1038,12 +1095,13 @@
           `;
         }
         
-        // Highlight matches in original text
-        let highlightedText = result.originalText;
+        // Highlight matches in original text (escape first so raw text can't inject HTML)
+        let highlightedText = escapeHtml(result.originalText);
         result.matches.forEach(match => {
+          const escapedMatch = escapeHtml(match);
           highlightedText = highlightedText.replace(
-            new RegExp(escapeRegex(match), 'g'),
-            `<span class="match-highlight">${escapeHtml(match)}</span>`
+            new RegExp(escapeRegex(escapedMatch), 'g'),
+            `<span class="match-highlight">${escapedMatch}</span>`
           );
         });
         
@@ -1098,18 +1156,18 @@
         patternsHtml += `
           <div class="saved-pattern">
             <div class="pattern-header">
-              <div class="pattern-name">${pattern.patternname || 'Unnamed Pattern'}</div>
-              <div class="pattern-category">${pattern.category || 'Custom'}</div>
+              <div class="pattern-name">${escapeHtml(pattern.patternname || 'Unnamed Pattern')}</div>
+              <div class="pattern-category">${escapeHtml(pattern.category || 'Custom')}</div>
             </div>
             <div class="pattern-details">
               Pattern: ${escapeHtml(pattern.regexpattern || '')}<br>
               Replace: ${escapeHtml(pattern.replacement || '')}
             </div>
-            <div class="pattern-description">${pattern.description || 'No description'}</div>
+            <div class="pattern-description">${escapeHtml(pattern.description || 'No description')}</div>
             <div class="pattern-actions">
               <button class="btn btn-secondary" onclick="usePattern(${index})">Use</button>
               <button class="btn btn-warning" onclick="editPattern(${index})">Edit</button>
-              <button class="btn btn-danger" onclick="deletePattern('${pattern.patternname}')">Delete</button>
+              <button class="btn btn-danger" onclick="deletePattern(${escapeHtml(JSON.stringify(String(pattern.patternname || '')))})">Delete</button>
             </div>
           </div>
         `;
@@ -1232,7 +1290,7 @@
           cheatHtml += `
             <div class="cheat-item">
               <div class="cheat-pattern">${escapeHtml(item.pattern)}</div>
-              <div class="cheat-description">${item.description}</div>
+              <div class="cheat-description">${escapeHtml(item.description)}</div>
             </div>
           `;
         });
@@ -1251,13 +1309,13 @@
       let patternsHtml = '';
       result.patterns.forEach(pattern => {
         patternsHtml += `
-          <div class="cheat-item" style="flex-direction: column; align-items: stretch; cursor: pointer;" onclick="useCommonPattern('${escapeHtml(pattern.pattern)}', '${pattern.name}')">
+          <div class="cheat-item" style="flex-direction: column; align-items: stretch; cursor: pointer;" onclick="useCommonPattern('${escapeHtml(pattern.pattern)}', '${escapeHtml(pattern.name)}')">
             <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
-              <strong>${pattern.name}</strong>
-              <small style="color: #5f6368;">${pattern.example}</small>
+              <strong>${escapeHtml(pattern.name)}</strong>
+              <small style="color: #5f6368;">${escapeHtml(pattern.example)}</small>
             </div>
             <div class="cheat-pattern" style="margin: 2px 0; min-width: auto;">${escapeHtml(pattern.pattern)}</div>
-            <div class="cheat-description">${pattern.description}</div>
+            <div class="cheat-description">${escapeHtml(pattern.description)}</div>
           </div>
         `;
       });
@@ -1298,19 +1356,22 @@
       }
       
       let logHtml = '';
-      result.logs.forEach((log, index) => {
-        const isUndone = log.undone;
+      result.logs.forEach(log => {
+        const isUndone = log.undone === true || log.undone === 'TRUE';
         const timestamp = new Date(log.timestamp).toLocaleString();
-        
+        // The list is sorted by timestamp, so undo must be keyed on the entry's own
+        // Change ID rather than its position in this list.
+        const changeId = escapeHtml(String(log.changeid || ''));
+
         logHtml += `
           <div class="audit-item ${isUndone ? 'undone' : ''}">
-            <div class="audit-timestamp">${timestamp} - ${log.operation}</div>
+            <div class="audit-timestamp">${timestamp} - ${escapeHtml(log.operation)}</div>
             <div class="audit-details">
               Pattern: ${escapeHtml(log.pattern)}<br>
-              ${log.originalvalue} → ${log.newvalue}<br>
-              Cell: ${log.sheetname} ${String.fromCharCode(64 + log.column)}${log.row}
+              ${escapeHtml(log.originalvalue)} → ${escapeHtml(log.newvalue)}<br>
+              Cell: ${escapeHtml(log.sheetname)} ${escapeHtml(columnToLetter(log.column))}${escapeHtml(log.row)}
             </div>
-            ${!isUndone ? `<button class="btn btn-secondary" onclick="undoChange(${index})" style="font-size: 10px; padding: 2px 6px; margin-top: 4px;">Undo</button>` : '<small>Undone</small>'}
+            ${!isUndone ? `<button class="btn btn-secondary" onclick="undoChange('${changeId}')" style="font-size: 11px; padding: 2px 6px; margin-top: 4px;">Undo</button>` : '<small>Undone</small>'}
           </div>
         `;
       });
@@ -1340,11 +1401,16 @@
         .clearAuditLog();
     }
 
-    function undoChange(changeIndex) {
+    function undoChange(changeId) {
+      if (!changeId) {
+        showAlert('This audit entry cannot be undone.', 'error');
+        return;
+      }
+
       if (!confirm('Are you sure you want to undo this change?')) {
         return;
       }
-      
+
       google.script.run
         .withSuccessHandler(function(result) {
           if (result.success) {
@@ -1356,14 +1422,30 @@
           }
         })
         .withFailureHandler(handleError)
-        .undoChange(changeIndex);
+        .undoChange(changeId);
     }
 
     // Utility functions
     function escapeHtml(text) {
-      const div = document.createElement('div');
-      div.textContent = text;
-      return div.innerHTML;
+      return String(text == null ? '' : text).replace(/[&<>"']/g, function(c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+
+    // 1-based column index to letters; String.fromCharCode alone breaks past column Z
+    function columnToLetter(column) {
+      let remaining = parseInt(column, 10);
+      if (!remaining || remaining < 1) {
+        return '';
+      }
+
+      let letter = '';
+      while (remaining > 0) {
+        const mod = (remaining - 1) % 26;
+        letter = String.fromCharCode(65 + mod) + letter;
+        remaining = Math.floor((remaining - 1) / 26);
+      }
+      return letter;
     }
 
     function escapeRegex(string) {
@@ -1397,6 +1479,154 @@
       // Set default test pattern
       document.getElementById('test-pattern').value = '\\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Z|a-z]{2,}\\b';
     });
+  </script>
+
+  <script>
+    // Named capture groups, the pattern library and whole-operation undo.
+    // Server values are escaped with the page's escapeHtml helper.
+    var rfLibrary = [];
+
+    function rfInit() {
+      google.script.run.withSuccessHandler(rfOnLibrary).withFailureHandler(rfOnError).getInternationalPatterns();
+      rfLoadUndo();
+    }
+
+    function rfOnLibrary(result) {
+      if (!result || !result.success) return;
+      rfLibrary = result.patterns;
+
+      var seen = {};
+      var options = '<option value="">Everything</option><option value="international">International standards</option>';
+      for (var i = 0; i < rfLibrary.length; i++) {
+        var country = rfLibrary[i].country;
+        if (!country || seen[country]) continue;
+        seen[country] = true;
+        options += '<option value="' + escapeHtml(country) + '">' + escapeHtml(country) + '</option>';
+      }
+      var filter = document.getElementById('rf-library-filter');
+      if (filter) filter.innerHTML = options;
+      rfRenderLibrary();
+    }
+
+    function rfRenderLibrary() {
+      var box = document.getElementById('rf-library-list');
+      if (!box) return;
+      var filter = document.getElementById('rf-library-filter');
+      var wanted = filter ? filter.value : '';
+      var html = '';
+
+      for (var i = 0; i < rfLibrary.length; i++) {
+        var entry = rfLibrary[i];
+        if (wanted === 'international' && entry.scope !== 'international') continue;
+        if (wanted && wanted !== 'international' && entry.country !== wanted) continue;
+
+        html += '<div class="rf-card">' +
+          '<div class="rf-card-title">' + escapeHtml(entry.name) +
+          (entry.country ? '<span class="rf-tag">' + escapeHtml(entry.country) + '</span>' : '<span class="rf-tag">standard</span>') +
+          '</div>' +
+          '<div class="rf-mono">' + escapeHtml(entry.pattern) + '</div>' +
+          '<div class="rf-note">' + escapeHtml(entry.description) + ' Example: ' + escapeHtml(entry.example) + '</div>' +
+          '<button class="btn btn-secondary" onclick="rfUsePattern(this)" data-pattern="' + escapeHtml(entry.pattern) + '">Use this pattern</button>' +
+          '</div>';
+      }
+
+      box.innerHTML = html || '<div class="empty-state-text">No patterns match that filter.</div>';
+    }
+
+    function rfUsePattern(button) {
+      var pattern = button.getAttribute('data-pattern');
+      var findBox = document.getElementById('find-pattern');
+      var testBox = document.getElementById('test-pattern');
+      if (findBox) findBox.value = pattern;
+      if (testBox) testBox.value = pattern;
+      switchTab('find-replace');
+      document.querySelectorAll('.tab')[0].classList.add('active');
+      rfInspectGroups();
+    }
+
+    function rfInspectGroups() {
+      var pattern = document.getElementById('find-pattern').value;
+      var replacement = document.getElementById('replace-text').value;
+      google.script.run.withSuccessHandler(rfOnGroups).withFailureHandler(rfOnError)
+        .getPatternGroups({ pattern: pattern, replacement: replacement });
+    }
+
+    function rfOnGroups(result) {
+      var note = document.getElementById('rf-groups-note');
+      if (!note) return;
+      if (!result || !result.success) {
+        note.innerHTML = escapeHtml(result ? result.message : 'Could not inspect that pattern.');
+        return;
+      }
+      if (!result.groups.length) {
+        note.innerHTML = 'This pattern has no named capture groups. Add one as (?&lt;name&gt;...) and refer to it as ${name} in the replacement.';
+        return;
+      }
+      var text = 'Named groups: ' + result.groups.join(', ') + '.';
+      if (result.unusedInReplacement.length) {
+        text += ' Not used in the replacement: ' + result.unusedInReplacement.join(', ') + '.';
+      }
+      if (result.unknownInReplacement.length) {
+        text += ' The replacement mentions groups this pattern does not define: ' +
+          result.unknownInReplacement.join(', ') + '. Those are left as typed.';
+      }
+      text += ' Replacement that will run: ' + result.expandedReplacement;
+      note.innerHTML = escapeHtml(text);
+    }
+
+    function rfLoadUndo() {
+      google.script.run.withSuccessHandler(rfOnUndoHistory).withFailureHandler(rfOnError).getUndoHistory();
+    }
+
+    function rfOnUndoHistory(result) {
+      var box = document.getElementById('rf-undo-list');
+      if (!box) return;
+      if (!result || !result.success) { box.innerHTML = '<div class="rf-note">Could not read the undo history.</div>'; return; }
+      if (!result.snapshots.length) { box.innerHTML = '<div class="rf-note">No undo points have been stored yet.</div>'; return; }
+      var html = '';
+      for (var i = 0; i < result.snapshots.length; i++) {
+        var snap = result.snapshots[i];
+        html += '<div class="rf-card"><div class="rf-card-title">' + escapeHtml(snap.label) + '</div>' +
+          '<div class="rf-note">' + escapeHtml(snap.created) + ' &middot; ' + escapeHtml(String(snap.cells)) +
+          ' cell(s) &middot; ' + escapeHtml(snap.sheets.join(', ')) + '</div>' +
+          (snap.restored ? '<div class="rf-note">Already restored.</div>'
+            : '<button class="btn btn-warning" onclick="rfUndoOne(this)" data-snapshot="' + escapeHtml(snap.id) + '">Undo this run</button>') +
+          '</div>';
+      }
+      box.innerHTML = html;
+    }
+
+    function rfUndoOne(button) {
+      google.script.run.withSuccessHandler(rfOnUndone).withFailureHandler(rfOnError)
+        .undoSnapshot(button.getAttribute('data-snapshot'));
+    }
+
+    function rfUndoLast() {
+      google.script.run.withSuccessHandler(rfOnUndone).withFailureHandler(rfOnError).undoLastOperation();
+    }
+
+    function rfOnUndone(result) {
+      var box = document.getElementById('rf-undo-status');
+      if (!box) return;
+      if (!result || !result.success) {
+        box.innerHTML = '<div class="rf-status rf-bad">' + escapeHtml(result ? (result.error || 'Undo failed.') : 'Undo failed.') + '</div>';
+        return;
+      }
+      box.innerHTML = '<div class="rf-status rf-ok">' + escapeHtml(result.message || 'Restored.') + '</div>';
+      rfLoadUndo();
+      if (typeof loadAuditLog === 'function') loadAuditLog();
+    }
+
+    function rfOnError(error) {
+      var box = document.getElementById('rf-undo-status');
+      if (box) box.innerHTML = '<div class="rf-status rf-bad">' + escapeHtml(error && error.message ? error.message : String(error)) + '</div>';
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', rfInit);
+    } else {
+      rfInit();
+    }
   </script>
 </body>
 </html>

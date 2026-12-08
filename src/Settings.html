@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RegexFlow Settings</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      font-size: 13px;
+      line-height: 1.4;
+      color: #333;
+      background-color: #f8f9fa;
+    }
+
+    .container {
+      padding: 16px;
+      max-width: 100%;
+    }
+
+    .header {
+      background: linear-gradient(135deg, #1a73e8 0%, #4285f4 100%);
+      color: white;
+      padding: 16px;
+      margin: -16px -16px 20px -16px;
+      text-align: center;
+      box-shadow: 0 2px 10px rgba(26, 115, 232, 0.3);
+    }
+
+    .header h1 {
+      font-size: 18px;
+      font-weight: 500;
+      margin-bottom: 4px;
+    }
+
+    .header p {
+      font-size: 12px;
+      opacity: 0.9;
+    }
+
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 4px;
+      font-weight: 500;
+      color: #3c4043;
+      font-size: 12px;
+    }
+
+    .hint {
+      font-size: 11px;
+      color: #5f6368;
+      margin-top: 4px;
+      display: block;
+    }
+
+    input[type="number"],
+    select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #dadce0;
+      border-radius: 6px;
+      font-size: 13px;
+      background-color: white;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    input:focus,
+    select:focus {
+      outline: none;
+      border-color: #1a73e8;
+      box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.1);
+    }
+
+    .checkbox-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 8px 0;
+    }
+
+    .checkbox-group input[type="checkbox"] {
+      width: auto;
+    }
+
+    .checkbox-group label {
+      font-size: 12px;
+      color: #3c4043;
+      margin-bottom: 0;
+    }
+
+    .btn {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 36px;
+    }
+
+    .btn-primary {
+      background-color: #1a73e8;
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background-color: #1557b0;
+      box-shadow: 0 2px 8px rgba(26, 115, 232, 0.3);
+    }
+
+    .btn-secondary {
+      background-color: #f1f3f4;
+      color: #3c4043;
+    }
+
+    .btn-secondary:hover {
+      background-color: #e8eaed;
+    }
+
+    .btn:disabled {
+      background-color: #f1f3f4;
+      color: #9aa0a6;
+      cursor: not-allowed;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .btn-group .btn {
+      flex: 1;
+    }
+
+    .alert {
+      padding: 12px;
+      border-radius: 6px;
+      margin-bottom: 16px;
+      font-size: 12px;
+    }
+
+    .alert-success {
+      background-color: #e8f5e8;
+      color: #137333;
+      border: 1px solid #c4e7c4;
+    }
+
+    .alert-error {
+      background-color: #fce8e6;
+      color: #d93025;
+      border: 1px solid #f8bbb6;
+    }
+
+    .loading {
+      text-align: center;
+      padding: 20px;
+      color: #5f6368;
+    }
+
+    .settings-card {
+      background-color: white;
+      padding: 16px;
+      border-radius: 8px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+      margin-bottom: 16px;
+    }
+
+    .settings-card h4 {
+      color: #1a73e8;
+      font-size: 14px;
+      margin-bottom: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>⚙️ RegexFlow Settings</h1>
+      <p>Find &amp; replace preferences</p>
+    </div>
+
+    <div id="alert-area"></div>
+
+    <div id="loading-state" class="loading">Loading settings...</div>
+
+    <form id="settings-form" style="display: none;">
+      <div class="settings-card">
+        <h4>Behavior</h4>
+
+        <div class="checkbox-group">
+          <input type="checkbox" id="auto-save-patterns">
+          <label for="auto-save-patterns">Automatically save used patterns</label>
+        </div>
+
+        <div class="checkbox-group">
+          <input type="checkbox" id="confirm-bulk-operations">
+          <label for="confirm-bulk-operations">Confirm before bulk operations</label>
+        </div>
+
+        <div class="checkbox-group">
+          <input type="checkbox" id="enable-audit-log">
+          <label for="enable-audit-log">Log changes to the audit log</label>
+        </div>
+
+        <div class="checkbox-group">
+          <input type="checkbox" id="syntax-highlighting">
+          <label for="syntax-highlighting">Highlight matches in test results</label>
+        </div>
+      </div>
+
+      <div class="settings-card">
+        <h4>Defaults</h4>
+
+        <div class="form-group">
+          <label for="max-preview-items">Max Preview Items</label>
+          <input type="number" id="max-preview-items" min="1" max="100" step="1">
+          <small class="hint">Maximum number of changes shown in the preview panel</small>
+        </div>
+
+        <div class="form-group">
+          <label for="default-flags">Default Regex Flags</label>
+          <select id="default-flags">
+            <option value="g">g — global</option>
+            <option value="gi">gi — global, case-insensitive</option>
+            <option value="gm">gm — global, multiline</option>
+            <option value="gim">gim — global, case-insensitive, multiline</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="btn-group">
+        <button type="submit" class="btn btn-primary" id="save-btn">Save Settings</button>
+        <button type="button" class="btn btn-secondary" onclick="resetDefaults()">Reset to Defaults</button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    function showAlert(message, type) {
+      const area = document.getElementById('alert-area');
+      const alertDiv = document.createElement('div');
+      alertDiv.className = 'alert alert-' + type;
+      alertDiv.textContent = message;
+      area.appendChild(alertDiv);
+      setTimeout(function() {
+        if (alertDiv.parentNode) alertDiv.parentNode.removeChild(alertDiv);
+      }, 5000);
+    }
+
+    function loadSettings() {
+      google.script.run
+        .withSuccessHandler(function(settings) {
+          document.getElementById('auto-save-patterns').checked = !!settings.autoSavePatterns;
+          document.getElementById('confirm-bulk-operations').checked = !!settings.confirmBulkOperations;
+          document.getElementById('enable-audit-log').checked = !!settings.enableAuditLog;
+          document.getElementById('syntax-highlighting').checked = !!settings.syntaxHighlighting;
+          document.getElementById('max-preview-items').value = settings.maxPreviewItems != null ? settings.maxPreviewItems : 20;
+
+          const flagsSelect = document.getElementById('default-flags');
+          const flags = settings.defaultFlags || 'g';
+          const known = ['g', 'gi', 'gm', 'gim'];
+          if (known.indexOf(flags) === -1) {
+            // Preserve any custom stored flag combination instead of silently changing it
+            const option = document.createElement('option');
+            option.value = flags;
+            option.textContent = flags + ' — custom';
+            flagsSelect.appendChild(option);
+          }
+          flagsSelect.value = flags;
+
+          document.getElementById('loading-state').style.display = 'none';
+          document.getElementById('settings-form').style.display = 'block';
+        })
+        .withFailureHandler(function(error) {
+          document.getElementById('loading-state').textContent = '';
+          showAlert('Failed to load settings: ' + error, 'error');
+        })
+        .getSettings();
+    }
+
+    function resetDefaults() {
+      document.getElementById('auto-save-patterns').checked = true;
+      document.getElementById('confirm-bulk-operations').checked = true;
+      document.getElementById('enable-audit-log').checked = true;
+      document.getElementById('syntax-highlighting').checked = true;
+      document.getElementById('max-preview-items').value = '20';
+      document.getElementById('default-flags').value = 'g';
+    }
+
+    document.getElementById('settings-form').addEventListener('submit', function(e) {
+      e.preventDefault();
+
+      const maxPreviewItems = parseInt(document.getElementById('max-preview-items').value, 10);
+      if (isNaN(maxPreviewItems) || maxPreviewItems < 1 || maxPreviewItems > 100) {
+        showAlert('Max preview items must be a number between 1 and 100.', 'error');
+        return;
+      }
+
+      const settings = {
+        autoSavePatterns: document.getElementById('auto-save-patterns').checked,
+        confirmBulkOperations: document.getElementById('confirm-bulk-operations').checked,
+        enableAuditLog: document.getElementById('enable-audit-log').checked,
+        syntaxHighlighting: document.getElementById('syntax-highlighting').checked,
+        maxPreviewItems: maxPreviewItems,
+        defaultFlags: document.getElementById('default-flags').value
+      };
+
+      const btn = document.getElementById('save-btn');
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+
+      google.script.run
+        .withSuccessHandler(function(result) {
+          btn.disabled = false;
+          btn.textContent = 'Save Settings';
+          if (result && result.success) {
+            showAlert(result.message, 'success');
+          } else {
+            showAlert(result && result.message ? result.message : 'Failed to save settings.', 'error');
+          }
+        })
+        .withFailureHandler(function(error) {
+          btn.disabled = false;
+          btn.textContent = 'Save Settings';
+          showAlert('Failed to save settings: ' + error, 'error');
+        })
+        .saveSettings(settings);
+    });
+
+    document.addEventListener('DOMContentLoaded', loadSettings);
+  </script>
+</body>
+</html>
