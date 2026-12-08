@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RegexFlow: Regex find &amp; replace, extract and validate in Sheets, with preview and undo</title>
+<meta name="description" content="Clean and check text with regular expressions: preview every change, replace with capture or named groups on one sheet or all, extract matches, highlight invalid cells and undo.">
+<link rel="icon" href="assets/icon-128.png">
+<style>:root{--accent:hsl(15 65% 42%);--bg:#ffffff;--fg:#1d2330;--muted:#5b6475;--card:#f5f7fa;--line:#e3e7ee;--code:#eef1f6}
+@media (prefers-color-scheme:dark){:root{--bg:#11141a;--fg:#e8ebf1;--muted:#a3abba;--card:#1a1f28;--line:#2a313d;--code:#232a35}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,sans-serif}
+a{color:var(--accent)}@media (prefers-color-scheme:dark){a{color:color-mix(in srgb,var(--accent) 55%,#fff)}}
+.wrap{max-width:960px;margin:0 auto;padding:0 20px}
+header.top{border-bottom:1px solid var(--line)}header.top .wrap{display:flex;align-items:center;gap:12px;height:60px}
+header.top a.home{display:flex;align-items:center;gap:10px;color:var(--fg);text-decoration:none;font-weight:600}
+header.top nav{margin-left:auto;display:flex;gap:18px;font-size:15px}header.top nav a{color:var(--muted);text-decoration:none}
+.hero{display:grid;grid-template-columns:1fr;gap:28px;padding:48px 0 24px}
+@media(min-width:820px){.hero{grid-template-columns:1.05fr .95fr;align-items:center}}
+.hero h1{font-size:clamp(30px,5vw,44px);line-height:1.15;margin:12px 0}.hero p.lead{font-size:19px;color:var(--muted);margin:0 0 22px}
+.btns{display:flex;flex-wrap:wrap;gap:10px}.btn{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:10px;font-weight:600;text-decoration:none;border:1px solid var(--line);color:var(--fg);background:var(--card)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}.btn[aria-disabled=true]{opacity:.7;cursor:default}
+.shot{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}.shot img{display:block;width:100%;height:auto}
+section{padding:28px 0;border-top:1px solid var(--line)}section h2{font-size:24px;margin:0 0 14px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+ol.steps{padding-left:22px}ol.steps li{margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:15px}td,th{border-bottom:1px solid var(--line);padding:10px 8px;text-align:left;vertical-align:top}
+code{background:var(--code);padding:2px 6px;border-radius:6px;font-size:.85em;overflow-wrap:anywhere}
+footer{border-top:1px solid var(--line);color:var(--muted);font-size:14px;padding:26px 0 40px}
+.legal h1{font-size:34px;margin:36px 0 6px}.legal h2{font-size:21px;margin-top:30px}.legal p.meta{color:var(--muted)}
+.cat{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));padding:8px 0 40px}
+.cat a.item{display:flex;gap:14px;align-items:flex-start;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--fg);text-decoration:none}
+.cat a.item:hover{border-color:var(--accent)}.cat .item p{margin:4px 0 0;color:var(--muted);font-size:14px;line-height:1.45}
+.chip{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--code);color:var(--muted)}</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="home" href="./"><img src="assets/icon-128.png" width="32" height="32" alt="">RegexFlow</a>
+<nav><a href="./#features">Features</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="https://github.com/Primus-Izzy/RegexFlow">GitHub</a></nav>
+</div></header>
+<main class="wrap">
+<div class="hero">
+  <div>
+    <img src="assets/icon-128.png" width="72" height="72" alt="">
+    <h1>RegexFlow</h1>
+    <p class="lead">Regex find &amp; replace, extract and validate in Sheets, with preview and undo</p>
+    <div class="btns"><span class="btn primary" aria-disabled="true">Google Workspace Marketplace: coming soon</span><a class="btn" href="https://github.com/Primus-Izzy/RegexFlow">View source on GitHub</a></div>
+  </div>
+  <div class="shot"><img src="assets/screenshot-1.png" width="1280" height="800" alt="RegexFlow sidebar in a spreadsheet"></div>
+</div>
+<section><p>RegexFlow brings regular expressions to Google Sheets in a sidebar. Write a pattern, preview exactly which cells will change and how, and apply it to the selection, a column, the whole sheet, every sheet or a range you type. Replacements can reuse capture groups and named groups, so a column of phone numbers in mixed formats becomes (555) 123-4567 in one step.</p><p>Besides replacing, RegexFlow can extract matches into a new column next to your data, for example the domain of every email address, and validate cells against a pattern: it lists the cells that do not match and highlights them, and removes the highlight once they are fixed. A pattern library offers ready-made patterns for international formats such as E.164 phone numbers, IBAN and ISO dates, and for country-specific ones such as Nigerian phone numbers, UK postcodes or Indian PAN numbers.</p><p>RegexFlow is careful with your data. Only the cells that change are written; formulas, dates, times and checkboxes are never changed, blank cells and the header row are skipped, numbers with leading zeros stay text, and results that would turn into formulas stay text. Patterns that could run for minutes are refused with an explanation, and very large ranges stop with nothing changed before the Apps Script time limit.</p><p>Every replace is recorded in a hidden audit log. From the History tab you can undo the last run, any whole run or single cells; cells that were edited afterwards are left alone. A regex tester, saved patterns (saved automatically when you use them, if you like), common patterns and a quick reference help you write patterns, and Settings let you choose default flags, previews, confirmation and the audit log.</p><p>RegexFlow runs entirely inside your Google account. It only works with the spreadsheet where you use it and does not send data to any other service.</p></section>
+<section id="features"><h2>Features</h2><div class="grid"><div class="card">Regular expression find and replace on the selection, a column, the whole sheet, every sheet or a typed range</div><div class="card">Preview of every change before it is applied, with a confirmation step</div><div class="card">Capture groups ($1), named groups (${name} or $&lt;name&gt;), the whole match ($&amp;) and flags g, i, m and s</div><div class="card">Extract matches or a template such as $1 into a new column without overwriting data</div><div class="card">Validate cells against a pattern, list the failures and highlight them</div><div class="card">Formulas, dates, times, checkboxes and leading zeros are left intact; only changed cells are written</div><div class="card">History of every replace with Undo last run, undo of whole runs and of single cells</div><div class="card">Pattern library of 26 international and country-specific formats with a country filter</div><div class="card">Protection against patterns with catastrophic backtracking and a time budget for large ranges</div><div class="card">Regex tester with highlighted matches and numbered and named groups</div><div class="card">Saved patterns with sample patterns, edit, usage counts, automatic saving and one-click use</div><div class="card">Common ready-made patterns and a quick reference of the syntax</div><div class="card">Clear messages for invalid patterns, flags and ranges, and a live pattern check</div><div class="card">Settings for automatic saving, confirmation, the audit log, highlighting, header row, preview size and default flags</div></div></section>
+<section id="how"><h2>How to use</h2><ol class="steps"><li>Open your spreadsheet and choose Extensions &gt; RegexFlow &gt; Open RegexFlow (optionally run Initialize RegexFlow first to add sample patterns).</li><li>Select the cells to work on, choose Replace, Extract or Validate, and type a regular expression such as ^\(?(\d{3})\)?[-.\s]?(\d{3})[-.\s]?(\d{4})$, or pick one from the pattern library in the Patterns tab.</li><li>For Replace, enter the replacement (for example ($1) $2-$3 or ${area} for a named group), choose the flags and what to apply it to (up to every sheet), and click Preview to see every change.</li><li>Click Replace and confirm. For Extract, matches go to a new column; for Validate, click Highlight to mark the cells that do not match.</li><li>Open the History tab to undo the last run, a whole run or single cells, and use Test, Patterns and Help to try, save and look up patterns.</li><li>Use Extensions &gt; RegexFlow &gt; Settings to choose default flags, confirmation, preview size, automatic saving and the audit log.</li></ol></section>
+<section id="install"><h2>Install</h2>
+<p>RegexFlow is being reviewed for the Google Workspace Marketplace. Until then you can install it from source: the <a href="https://github.com/Primus-Izzy/RegexFlow#install">README</a> explains how, with or without developer tools.</p></section>
+<section id="permissions"><h2>Permissions</h2>
+<table><thead><tr><th>Google shows</th><th>Why RegexFlow needs it</th></tr></thead><tbody>
+<tr><td>View and manage the spreadsheet you use the add-on in<br><code>https:/<wbr>/<wbr>www.<wbr>googleapis.<wbr>com/<wbr>auth/<wbr>spreadsheets.<wbr>currentonly</code></td><td>Reads the cells the user works on, writes replacements, extracted columns and highlights, and keeps the Saved Patterns and audit log sheets, in the current spreadsheet only.</td></tr>
+<tr><td>Display and run third-party web content in prompts and sidebars inside Google applications<br><code>https:/<wbr>/<wbr>www.<wbr>googleapis.<wbr>com/<wbr>auth/<wbr>script.<wbr>container.<wbr>ui</code></td><td>Shows the RegexFlow sidebar, the Settings dialog and confirmation messages inside Google Sheets.</td></tr>
+<tr><td>See your primary Google Account email address<br><code>https:/<wbr>/<wbr>www.<wbr>googleapis.<wbr>com/<wbr>auth/<wbr>userinfo.<wbr>email</code></td><td>Records the email address of the user who made each change in the spreadsheet&#39;s audit log, so collaborators can see who changed what.</td></tr>
+</tbody></table>
+<p>Read the <a href="privacy.html">privacy policy</a> for what happens to your data.</p></section>
+<section id="support"><h2>Support</h2><p>Questions, bugs and feature requests: <a href="https://github.com/Primus-Izzy/RegexFlow/issues">open an issue on GitHub</a>. Contributions are welcome.</p></section>
+</main>
+<footer><div class="wrap">
+RegexFlow is open source under the MIT License. Not affiliated with or endorsed by Google. Google Sheets and Google Workspace are trademarks of Google LLC.
+<br><a href="https://primus-izzy.github.io/">All add-ons</a> · <a href="privacy.html">Privacy policy</a> · <a href="terms.html">Terms of service</a> · <a href="https://github.com/Primus-Izzy/RegexFlow/issues">Support</a>
+</div></footer>
+</body>
+</html>

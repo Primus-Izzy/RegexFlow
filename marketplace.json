@@ -1,0 +1,75 @@
+{
+  "name": "RegexFlow",
+  "tagline": "Regex find & replace, extract and validate in Sheets, with preview and undo",
+  "shortDescription": "Clean and check text with regular expressions: preview every change, replace with capture or named groups on one sheet or all, extract matches, highlight invalid cells and undo.",
+  "description": "RegexFlow brings regular expressions to Google Sheets in a sidebar. Write a pattern, preview exactly which cells will change and how, and apply it to the selection, a column, the whole sheet, every sheet or a range you type. Replacements can reuse capture groups and named groups, so a column of phone numbers in mixed formats becomes (555) 123-4567 in one step.\n\nBesides replacing, RegexFlow can extract matches into a new column next to your data, for example the domain of every email address, and validate cells against a pattern: it lists the cells that do not match and highlights them, and removes the highlight once they are fixed. A pattern library offers ready-made patterns for international formats such as E.164 phone numbers, IBAN and ISO dates, and for country-specific ones such as Nigerian phone numbers, UK postcodes or Indian PAN numbers.\n\nRegexFlow is careful with your data. Only the cells that change are written; formulas, dates, times and checkboxes are never changed, blank cells and the header row are skipped, numbers with leading zeros stay text, and results that would turn into formulas stay text. Patterns that could run for minutes are refused with an explanation, and very large ranges stop with nothing changed before the Apps Script time limit.\n\nEvery replace is recorded in a hidden audit log. From the History tab you can undo the last run, any whole run or single cells; cells that were edited afterwards are left alone. A regex tester, saved patterns (saved automatically when you use them, if you like), common patterns and a quick reference help you write patterns, and Settings let you choose default flags, previews, confirmation and the audit log.\n\nRegexFlow runs entirely inside your Google account. It only works with the spreadsheet where you use it and does not send data to any other service.",
+  "category": "Utilities",
+  "features": [
+    "Regular expression find and replace on the selection, a column, the whole sheet, every sheet or a typed range",
+    "Preview of every change before it is applied, with a confirmation step",
+    "Capture groups ($1), named groups (${name} or $<name>), the whole match ($&) and flags g, i, m and s",
+    "Extract matches or a template such as $1 into a new column without overwriting data",
+    "Validate cells against a pattern, list the failures and highlight them",
+    "Formulas, dates, times, checkboxes and leading zeros are left intact; only changed cells are written",
+    "History of every replace with Undo last run, undo of whole runs and of single cells",
+    "Pattern library of 26 international and country-specific formats with a country filter",
+    "Protection against patterns with catastrophic backtracking and a time budget for large ranges",
+    "Regex tester with highlighted matches and numbered and named groups",
+    "Saved patterns with sample patterns, edit, usage counts, automatic saving and one-click use",
+    "Common ready-made patterns and a quick reference of the syntax",
+    "Clear messages for invalid patterns, flags and ranges, and a live pattern check",
+    "Settings for automatic saving, confirmation, the audit log, highlighting, header row, preview size and default flags"
+  ],
+  "howToUse": [
+    "Open your spreadsheet and choose Extensions > RegexFlow > Open RegexFlow (optionally run Initialize RegexFlow first to add sample patterns).",
+    "Select the cells to work on, choose Replace, Extract or Validate, and type a regular expression such as ^\\(?(\\d{3})\\)?[-.\\s]?(\\d{3})[-.\\s]?(\\d{4})$, or pick one from the pattern library in the Patterns tab.",
+    "For Replace, enter the replacement (for example ($1) $2-$3 or ${area} for a named group), choose the flags and what to apply it to (up to every sheet), and click Preview to see every change.",
+    "Click Replace and confirm. For Extract, matches go to a new column; for Validate, click Highlight to mark the cells that do not match.",
+    "Open the History tab to undo the last run, a whole run or single cells, and use Test, Patterns and Help to try, save and look up patterns.",
+    "Use Extensions > RegexFlow > Settings to choose default flags, confirmation, preview size, automatic saving and the audit log."
+  ],
+  "scopes": [
+    {
+      "scope": "https://www.googleapis.com/auth/script.container.ui",
+      "why": "Shows the RegexFlow sidebar, the Settings dialog and confirmation messages inside Google Sheets."
+    },
+    {
+      "scope": "https://www.googleapis.com/auth/spreadsheets.currentonly",
+      "why": "Reads the cells the user works on, writes replacements, extracted columns and highlights, and keeps the Saved Patterns and audit log sheets, in the current spreadsheet only."
+    },
+    {
+      "scope": "https://www.googleapis.com/auth/userinfo.email",
+      "why": "Records the email address of the user who made each change in the spreadsheet's audit log, so collaborators can see who changed what."
+    }
+  ],
+  "dataUse": [
+    "RegexFlow reads only the cells the user chooses (selection, column, sheet, every sheet or a typed range) in the spreadsheet where it is used.",
+    "Replacements, extracted columns and highlights are written to that spreadsheet only when the user applies an operation.",
+    "Saved patterns are stored in a sheet named Saved Patterns in the same spreadsheet.",
+    "Each replaced cell is recorded in a hidden sheet named RegexFlow Audit Log in the same spreadsheet (time, sheet, cell, pattern, flags, original and new value, and the email address of the user who made the change) so it can be undone; the user can turn the log off or clear it at any time.",
+    "Settings are stored in the spreadsheet's add-on document properties.",
+    "No data leaves Google: RegexFlow does not call external services and loads no external scripts, fonts or stylesheets."
+  ],
+  "externalServices": [],
+  "keywords": [
+    "regex",
+    "regular expressions",
+    "find and replace",
+    "named groups",
+    "extract",
+    "validate",
+    "data cleaning",
+    "phone number formatting",
+    "email validation",
+    "undo"
+  ],
+  "screenshot": {
+    "open": "openSidebar",
+    "sheet": "Contacts",
+    "setup": [
+      {
+        "eval": "(function () { var ss = SpreadsheetApp.getActive(); var sheet = ss.insertSheet('Contacts'); sheet.getRange(1, 1, 8, 4).setValues([['Name', 'Phone', 'Email', 'Notes'], ['Ada Lovelace (example)', '555.123.4567', 'ada@example.com', 'Order #1001 shipped'], ['Alan Turing (example)', '5559876543', 'alan(at)example.com', 'Call back Monday'], ['Grace Hopper (example)', '(555) 222-3333', 'grace@example.org', 'Order #1002 paid'], ['Katherine Johnson (example)', '555 444 5555', 'katherine@example.net', 'Prefers email'], ['Edsger Dijkstra (example)', '555-777-8888', 'edsger@example', 'Order #1003 open'], ['Hedy Lamarr (example)', '555.321.6540', 'hedy@example.com', 'VIP'], ['Linus Torvalds (example)', '5550001111', 'linus@example.org', 'Order #1004 shipped']]); ss.setActiveSelection('Contacts!B1:B8'); })();"
+      }
+    ]
+  }
+}

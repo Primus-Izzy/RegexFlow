@@ -64,6 +64,18 @@
       display: block;
     }
 
+    .group-label {
+      display: block;
+      margin-bottom: 4px;
+      font-weight: 500;
+      color: #3c4043;
+      font-size: 12px;
+    }
+
+    .checkbox-group + .hint {
+      margin: -4px 0 8px 22px;
+    }
+
     input[type="number"],
     select {
       width: 100%;
@@ -200,7 +212,7 @@
 
     <div id="loading-state" class="loading">Loading settings...</div>
 
-    <form id="settings-form" style="display: none;">
+    <form id="settings-form" style="display: none;" novalidate>
       <div class="settings-card">
         <h4>Behavior</h4>
 
@@ -208,20 +220,28 @@
           <input type="checkbox" id="auto-save-patterns">
           <label for="auto-save-patterns">Automatically save used patterns</label>
         </div>
+        <small class="hint">After a replace, extract or validation, a pattern that is not saved yet is added to the Saved Patterns sheet (once that sheet exists).</small>
 
         <div class="checkbox-group">
           <input type="checkbox" id="confirm-bulk-operations">
           <label for="confirm-bulk-operations">Confirm before bulk operations</label>
         </div>
+        <small class="hint">Replace first lists the changes and asks. When off, Replace changes the cells right away; Preview is always available.</small>
 
         <div class="checkbox-group">
           <input type="checkbox" id="enable-audit-log">
           <label for="enable-audit-log">Log changes to the audit log</label>
         </div>
+        <small class="hint">Needed to undo replacements from the History tab. The log is the hidden "RegexFlow Audit Log" sheet.</small>
 
         <div class="checkbox-group">
           <input type="checkbox" id="syntax-highlighting">
           <label for="syntax-highlighting">Highlight matches in test results</label>
+        </div>
+
+        <div class="checkbox-group">
+          <input type="checkbox" id="skip-header">
+          <label for="skip-header">Skip the header row (row 1) by default</label>
         </div>
       </div>
 
@@ -230,18 +250,23 @@
 
         <div class="form-group">
           <label for="max-preview-items">Max Preview Items</label>
-          <input type="number" id="max-preview-items" min="1" max="100" step="1">
-          <small class="hint">Maximum number of changes shown in the preview panel</small>
+          <input type="number" id="max-preview-items" min="1" max="200" step="1">
+          <small class="hint">Maximum number of changes listed in a preview (1 to 200). Counts always include every cell.</small>
         </div>
 
         <div class="form-group">
-          <label for="default-flags">Default Regex Flags</label>
-          <select id="default-flags">
-            <option value="g">g — global</option>
-            <option value="gi">gi — global, case-insensitive</option>
-            <option value="gm">gm — global, multiline</option>
-            <option value="gim">gim — global, case-insensitive, multiline</option>
-          </select>
+          <span class="group-label">Default Regex Flags</span>
+          <div class="checkbox-group"><input type="checkbox" id="flag-g"><label for="flag-g">g — every match in a cell</label></div>
+          <div class="checkbox-group"><input type="checkbox" id="flag-i"><label for="flag-i">i — ignore case</label></div>
+          <div class="checkbox-group"><input type="checkbox" id="flag-m"><label for="flag-m">m — multiline</label></div>
+          <div class="checkbox-group"><input type="checkbox" id="flag-s"><label for="flag-s">s — dot matches line breaks</label></div>
+          <small class="hint">Checked in the Find tab when the sidebar opens.</small>
+        </div>
+
+        <div class="form-group">
+          <label for="max-log-entries">Changes kept in the audit log</label>
+          <input type="number" id="max-log-entries" min="100" max="50000" step="100">
+          <small class="hint">100 to 50,000. The oldest whole operations are removed first.</small>
         </div>
       </div>
 
@@ -249,67 +274,79 @@
         <button type="submit" class="btn btn-primary" id="save-btn">Save Settings</button>
         <button type="button" class="btn btn-secondary" onclick="resetDefaults()">Reset to Defaults</button>
       </div>
+      <div class="btn-group">
+        <button type="button" class="btn btn-secondary" onclick="google.script.host.close()">Close</button>
+      </div>
     </form>
   </div>
 
   <script>
+    const FLAGS = ['g', 'i', 'm', 's'];
+
     function showAlert(message, type) {
       const area = document.getElementById('alert-area');
+      area.textContent = '';
       const alertDiv = document.createElement('div');
       alertDiv.className = 'alert alert-' + type;
       alertDiv.textContent = message;
       area.appendChild(alertDiv);
-      setTimeout(function() {
-        if (alertDiv.parentNode) alertDiv.parentNode.removeChild(alertDiv);
-      }, 5000);
+      if (type !== 'error') {
+        setTimeout(function() {
+          if (alertDiv.parentNode) alertDiv.parentNode.removeChild(alertDiv);
+        }, 5000);
+      }
+    }
+
+    function fillForm(settings) {
+      document.getElementById('auto-save-patterns').checked = !!settings.autoSavePatterns;
+      document.getElementById('confirm-bulk-operations').checked = !!settings.confirmBulkOperations;
+      document.getElementById('enable-audit-log').checked = !!settings.enableAuditLog;
+      document.getElementById('syntax-highlighting').checked = !!settings.syntaxHighlighting;
+      document.getElementById('skip-header').checked = !!settings.skipHeaderRow;
+      document.getElementById('max-preview-items').value = settings.maxPreviewItems;
+      document.getElementById('max-log-entries').value = settings.maxLogEntries;
+      FLAGS.forEach(function(flag) {
+        document.getElementById('flag-' + flag).checked = String(settings.defaultFlags || '').indexOf(flag) !== -1;
+      });
+      document.getElementById('loading-state').style.display = 'none';
+      document.getElementById('settings-form').style.display = 'block';
     }
 
     function loadSettings() {
       google.script.run
-        .withSuccessHandler(function(settings) {
-          document.getElementById('auto-save-patterns').checked = !!settings.autoSavePatterns;
-          document.getElementById('confirm-bulk-operations').checked = !!settings.confirmBulkOperations;
-          document.getElementById('enable-audit-log').checked = !!settings.enableAuditLog;
-          document.getElementById('syntax-highlighting').checked = !!settings.syntaxHighlighting;
-          document.getElementById('max-preview-items').value = settings.maxPreviewItems != null ? settings.maxPreviewItems : 20;
-
-          const flagsSelect = document.getElementById('default-flags');
-          const flags = settings.defaultFlags || 'g';
-          const known = ['g', 'gi', 'gm', 'gim'];
-          if (known.indexOf(flags) === -1) {
-            // Preserve any custom stored flag combination instead of silently changing it
-            const option = document.createElement('option');
-            option.value = flags;
-            option.textContent = flags + ' — custom';
-            flagsSelect.appendChild(option);
-          }
-          flagsSelect.value = flags;
-
-          document.getElementById('loading-state').style.display = 'none';
-          document.getElementById('settings-form').style.display = 'block';
-        })
+        .withSuccessHandler(fillForm)
         .withFailureHandler(function(error) {
           document.getElementById('loading-state').textContent = '';
-          showAlert('Failed to load settings: ' + error, 'error');
+          showAlert('Failed to load settings: ' + ((error && error.message) || error), 'error');
         })
         .getSettings();
     }
 
     function resetDefaults() {
-      document.getElementById('auto-save-patterns').checked = true;
-      document.getElementById('confirm-bulk-operations').checked = true;
-      document.getElementById('enable-audit-log').checked = true;
-      document.getElementById('syntax-highlighting').checked = true;
-      document.getElementById('max-preview-items').value = '20';
-      document.getElementById('default-flags').value = 'g';
+      fillForm({
+        autoSavePatterns: true,
+        confirmBulkOperations: true,
+        enableAuditLog: true,
+        syntaxHighlighting: true,
+        skipHeaderRow: true,
+        maxPreviewItems: 20,
+        maxLogEntries: 10000,
+        defaultFlags: 'g'
+      });
+      showAlert('Defaults restored in the form. Click Save Settings to keep them.', 'success');
     }
 
     document.getElementById('settings-form').addEventListener('submit', function(e) {
       e.preventDefault();
 
-      const maxPreviewItems = parseInt(document.getElementById('max-preview-items').value, 10);
-      if (isNaN(maxPreviewItems) || maxPreviewItems < 1 || maxPreviewItems > 100) {
-        showAlert('Max preview items must be a number between 1 and 100.', 'error');
+      const maxPreviewItems = Number(document.getElementById('max-preview-items').value);
+      if (!Number.isInteger(maxPreviewItems) || maxPreviewItems < 1 || maxPreviewItems > 200) {
+        showAlert('Max preview items must be a whole number between 1 and 200.', 'error');
+        return;
+      }
+      const maxLogEntries = Number(document.getElementById('max-log-entries').value);
+      if (!Number.isInteger(maxLogEntries) || maxLogEntries < 100 || maxLogEntries > 50000) {
+        showAlert('Changes kept in the audit log must be a whole number between 100 and 50,000.', 'error');
         return;
       }
 
@@ -318,8 +355,10 @@
         confirmBulkOperations: document.getElementById('confirm-bulk-operations').checked,
         enableAuditLog: document.getElementById('enable-audit-log').checked,
         syntaxHighlighting: document.getElementById('syntax-highlighting').checked,
+        skipHeaderRow: document.getElementById('skip-header').checked,
         maxPreviewItems: maxPreviewItems,
-        defaultFlags: document.getElementById('default-flags').value
+        maxLogEntries: maxLogEntries,
+        defaultFlags: FLAGS.filter(function(flag) { return document.getElementById('flag-' + flag).checked; }).join('')
       };
 
       const btn = document.getElementById('save-btn');
@@ -331,7 +370,8 @@
           btn.disabled = false;
           btn.textContent = 'Save Settings';
           if (result && result.success) {
-            showAlert(result.message, 'success');
+            fillForm(result.settings);
+            showAlert(result.message + ' Flag and header defaults apply the next time you open the sidebar.', 'success');
           } else {
             showAlert(result && result.message ? result.message : 'Failed to save settings.', 'error');
           }
@@ -339,7 +379,7 @@
         .withFailureHandler(function(error) {
           btn.disabled = false;
           btn.textContent = 'Save Settings';
-          showAlert('Failed to save settings: ' + error, 'error');
+          showAlert('Failed to save settings: ' + ((error && error.message) || error), 'error');
         })
         .saveSettings(settings);
     });

@@ -1,0 +1,35 @@
+{
+  "name": "regexflow",
+  "displayName": "RegexFlow",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Clean and check text with regular expressions: preview every change, replace with capture or named groups on one sheet or all, extract matches, highlight invalid cells and undo.",
+  "license": "MIT",
+  "type": "module",
+  "homepage": "https://primus-izzy.github.io/RegexFlow/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Primus-Izzy/RegexFlow.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Primus-Izzy/RegexFlow/issues"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "check": "node tools/check-addon.mjs src",
+    "test": "node --test \"test/*.test.mjs\"",
+    "test:ui": "node --test \"test-ui/*.test.mjs\"",
+    "deploy": "node tools/deploy.mjs"
+  },
+  "devDependencies": {
+    "@google/clasp": "^3.4.1",
+    "@types/google-apps-script": "^2.0.18",
+    "acorn": "^8.19.0",
+    "acorn-walk": "^8.3.5",
+    "globals": "^15.15.0",
+    "playwright": "^1.63.0",
+    "typescript": "^5.9.3"
+  }
+}

@@ -101,67 +101,6 @@ function getPatternGroups(request) {
 }
 
 /**
- * Tries a pattern against sample text and shows what each named group captured.
- */
-function testNamedGroups(request) {
-  try {
-    var pattern = request && request.pattern ? String(request.pattern) : '';
-    var sample = request && request.sample !== undefined ? String(request.sample) : '';
-
-    if (!pattern.trim()) return { success: false, message: 'Enter a pattern first.' };
-    if (!sample) return { success: false, message: 'Enter some sample text to test against.' };
-
-    var names = regexFlowNamedGroups_(pattern);
-    var regex;
-    try {
-      regex = new RegExp(pattern, 'g');
-    } catch (patternError) {
-      return { success: false, message: 'Invalid pattern: ' + patternError.message };
-    }
-
-    var matches = [];
-    var found;
-    var guard = 0;
-
-    while ((found = regex.exec(sample)) !== null && matches.length < 25) {
-      var captured = [];
-      for (var i = 0; i < names.length; i++) {
-        captured.push({
-          name: names[i],
-          value: found.groups && found.groups[names[i]] !== undefined ? found.groups[names[i]] : ''
-        });
-      }
-      matches.push({ match: found[0], index: found.index, groups: captured });
-
-      if (found.index === regex.lastIndex) regex.lastIndex++;
-      guard++;
-      if (guard > 1000) break;
-    }
-
-    var replacement = request && request.replacement ? String(request.replacement) : '';
-    var expanded = regexFlowExpandReplacement_(replacement, names);
-    var replaced = '';
-    try {
-      replaced = sample.replace(new RegExp(pattern, 'g'), expanded);
-    } catch (replaceError) {
-      replaced = '';
-    }
-
-    return {
-      success: true,
-      groups: names,
-      matchCount: matches.length,
-      matches: matches,
-      expandedReplacement: expanded,
-      replacedSample: replaced
-    };
-
-  } catch (error) {
-    return { success: false, message: 'Test failed: ' + error.message };
-  }
-}
-
-/**
  * The pattern library. Zero-argument and never throws.
  *
  * scope is 'international' for formats defined by a standard body, or the name
@@ -249,7 +188,9 @@ function getInternationalPatterns() {
         name: 'IPv4 address',
         scope: 'international',
         country: '',
-        pattern: '\\b(?:(?:25[0-5]|2[0-4]\\d|[01]?\\d?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|[01]?\\d?\\d)\\b',
+        // [01]?\\d\\d? matches the same 1-3 digits as [01]?\\d?\\d without two optional digits side by
+        // side, which the backtracking check would refuse.
+        pattern: '\\b(?:(?:25[0-5]|2[0-4]\\d|[01]?\\d\\d?)\\.){3}(?:25[0-5]|2[0-4]\\d|[01]?\\d\\d?)\\b',
         description: 'Four octets, each 0-255',
         example: '192.168.1.1'
       },
